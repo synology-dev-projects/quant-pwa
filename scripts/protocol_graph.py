@@ -755,6 +755,7 @@ def cmd_promote_prod(args):
 
     append_audit(state, "PROD_PROMOTED", "Fleet successfully deployed and verified green on production (master)")
     save_state(state)
+    _run_workspace_sync_push("chore(sync): post-prod workspace sync")
     print("\n🎉 PRODUCTION DEPLOYMENT & CI VALIDATION 100% GREEN ACROSS FLEET!")
     print("   To conclude this workflow, run: python scripts/protocol_graph.py reset")
 
@@ -819,10 +820,28 @@ def cmd_check_commit(args):
     sys.exit(0)
 
 
+def _run_workspace_sync_push(message: str) -> None:
+    """Invokes scripts/sync_workspace.py push unless explicitly disabled."""
+    if os.environ.get("PROTOCOL_SKIP_WORKSPACE_SYNC"):
+        return
+    sync_script = FLEET_ROOT / "scripts" / "sync_workspace.py"
+    if not sync_script.exists():
+        return
+    print("🔄 [WORKSPACE SYNC] Mirroring root assets & pushing quant-architecture (develop2)...")
+    res = subprocess.run(
+        [sys.executable, str(sync_script), "push", "--message", message],
+        cwd=str(FLEET_ROOT),
+    )
+    if res.returncode != 0:
+        print("[WARN] Workspace sync push returned non-zero status; check sync_workspace.py status.", file=sys.stderr)
+
+
 def cmd_reset(args):
     if STATE_FILE.exists():
         STATE_FILE.unlink()
     print("[OK] Protocol state graph reset cleanly.")
+    if not getattr(args, "no_sync", False):
+        _run_workspace_sync_push("chore(sync): post-feature workspace sync")
 
 
 def main():
@@ -861,7 +880,8 @@ def main():
     p_fver.add_argument("--timeout", type=int, default=600, help="Wait timeout in seconds")
 
     subparsers.add_parser("check-commit")
-    subparsers.add_parser("reset")
+    p_reset = subparsers.add_parser("reset")
+    p_reset.add_argument("--no-sync", action="store_true", help="Skip automatic workspace sync push on reset")
 
     args = parser.parse_args()
     if not args.command:
