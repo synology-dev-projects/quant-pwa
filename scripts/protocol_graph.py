@@ -821,8 +821,8 @@ def cmd_check_commit(args):
 
 
 def _run_workspace_sync_push(message: str) -> None:
-    """Invokes scripts/sync_workspace.py push unless explicitly disabled."""
-    if os.environ.get("PROTOCOL_SKIP_WORKSPACE_SYNC"):
+    """Invokes scripts/sync_workspace.py push unless explicitly disabled or in test mode."""
+    if os.environ.get("PROTOCOL_SKIP_WORKSPACE_SYNC") or os.environ.get("PROTOCOL_TEST_MODE"):
         return
     sync_script = FLEET_ROOT / "scripts" / "sync_workspace.py"
     if not sync_script.exists():
