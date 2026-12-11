@@ -534,20 +534,7 @@ def compute_macro_correlation(quotes: Dict[str, Dict[str, Any]], spx_price: Opti
 
 
 def _fetch_spx_gex_sync() -> Dict[str, Any]:
-    try:
-        from app.engine.service import get_strike_distribution
-        dist = get_strike_distribution("SPX", max_dte=30, strike_range=25)
-        if dist:
-            if hasattr(dist, "model_dump"):
-                return dist.model_dump()
-            elif hasattr(dist, "dict"):
-                return dist.dict()
-            elif isinstance(dist, dict):
-                return dist
-        return {}
-    except Exception as ex:
-        logger.warning(f"Error fetching SPX GEX distribution: {ex}")
-        return {}
+    return {}
 
 
 def _fetch_spx_flow_sync() -> pd.DataFrame:

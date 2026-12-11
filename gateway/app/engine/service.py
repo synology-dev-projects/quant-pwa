@@ -363,32 +363,10 @@ def get_shared_config():
 
 def get_shared_session(force_refresh: bool = False) -> Optional[requests.Session]:
     """
-    Returns a persistent, authenticated requests.Session with connection pooling (Keep-Alive)
-    to eliminate repeated TLS handshake latency.
+    Disabled: TradingEdge Tools (tools.tradingedge.club) logins and data requests
+    are intentionally disabled. Returns None without authenticating.
     """
-    global _SHARED_SESSION
-    if _SHARED_SESSION is not None and not force_refresh:
-        return _SHARED_SESSION
-    with _SESSION_LOCK:
-        if _SHARED_SESSION is not None and not force_refresh:
-            return _SHARED_SESSION
-        config = get_shared_config()
-        if config and get_authenticated_session:
-            try:
-                session = get_authenticated_session(config, force_refresh=force_refresh)
-                if session:
-                    adapter = HTTPAdapter(
-                        pool_connections=16,
-                        pool_maxsize=16,
-                        max_retries=2
-                    )
-                    session.mount("https://", adapter)
-                    session.mount("http://", adapter)
-                    _SHARED_SESSION = session
-                    return _SHARED_SESSION
-            except Exception as ex:
-                logger.warning(f"Failed to initialize persistent shared session: {ex}")
-        return None
+    return None
 
 
 def fetch_raw_data_for_ticker(
