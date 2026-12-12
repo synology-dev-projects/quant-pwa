@@ -154,7 +154,7 @@ async def get_cockpit_full_payload(ticker: str, force_refresh: bool = False) -> 
     # Concurrently execute full strike distribution calculation (both TradingEdge & IBKR) and DB options flow query
     gex_task = asyncio.create_task(asyncio.to_thread(get_strike_distribution, clean_ticker, 50, 25, force_refresh))
     flow_task = asyncio.create_task(asyncio.to_thread(_fetch_postgres_flow_sync, clean_ticker, 30, 500))
-    ibkr_task = asyncio.create_task(asyncio.to_thread(get_ibkr_strike_distribution, clean_ticker, 50, 25, force_refresh))
+    ibkr_task = asyncio.create_task(asyncio.to_thread(get_ibkr_strike_distribution, clean_ticker, 60, 25, force_refresh))
 
     gex_result, flow_result, ibkr_result = await asyncio.gather(gex_task, flow_task, ibkr_task, return_exceptions=True)
 

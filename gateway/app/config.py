@@ -34,6 +34,12 @@ class Settings:
     # Options Microstructure Engine Configuration (Consolidated In-Process)
     GEXDEX_API_URL: str = os.getenv("GEXDEX_API_URL", "http://localhost:8000")
     GEXDEX_API_KEY: str = os.getenv("GEXDEX_API_KEY", "YOUR_SECRET_API_KEY_HERE")
+
+    # IBKR Gateway Socket Configuration (Live + Frozen Options Chain)
+    IBKR_GATEWAY_HOST: str = os.getenv("IBKR_GATEWAY_HOST", "192.168.1.68")
+    IBKR_GATEWAY_PORT: int = int(os.getenv("IBKR_GATEWAY_PORT", "4001"))
+    IBKR_CLIENT_ID: int = int(os.getenv("IBKR_CLIENT_ID", "42"))
+    IBKR_CONNECT_TIMEOUT: float = float(os.getenv("IBKR_CONNECT_TIMEOUT", "5.0"))
     
     # Public Cloudflare / Ingress Base URL (for client-accessible images)
     PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "")
