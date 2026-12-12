@@ -1106,7 +1106,8 @@ def _build_bsm_strike_distribution(
 
 
 def _payload_dict_to_strike_response(payload: Dict[str, Any], now_iso: str) -> StrikeDistributionResponse:
-    """Converts GexDexCalculator output dictionary into StrikeDistributionResponse."""
+    """Converts GexDexCalculator output dictionary into StrikeDistributionResponse (1%-move GEX units)."""
+    gex_scale = 0.01
     strikes_out: List[StrikeDetail] = []
     exp_set = set(str(e) for e in (payload.get("expirations") or []))
     for s in payload.get("strikes", []):
@@ -1115,8 +1116,8 @@ def _payload_dict_to_strike_response(payload: Dict[str, Any], now_iso: str) -> S
         for exp_k, vals in (s.get("expirations") or {}).items():
             exp_str = str(exp_k)
             exp_set.add(exp_str)
-            cg = float(vals.get("call_gex", 0.0) or 0.0)
-            pg = float(vals.get("put_gex", 0.0) or 0.0)
+            cg = float(vals.get("call_gex", 0.0) or 0.0) * gex_scale
+            pg = float(vals.get("put_gex", 0.0) or 0.0) * gex_scale
             cd = float(vals.get("call_dex", 0.0) or 0.0)
             pd_v = float(vals.get("put_dex", 0.0) or 0.0)
             if cg != 0 or pg != 0:
@@ -1125,11 +1126,11 @@ def _payload_dict_to_strike_response(payload: Dict[str, Any], now_iso: str) -> S
                 exp_dex[exp_str] = {"call": round(cd, 2), "put": round(pd_v, 2)}
         strikes_out.append(StrikeDetail(
             strike=float(s["strike"]),
-            call_gex=round(float(s.get("call_gex", 0.0) or 0.0), 2),
-            put_gex=round(float(s.get("put_gex", 0.0) or 0.0), 2),
+            call_gex=round(float(s.get("call_gex", 0.0) or 0.0) * gex_scale, 2),
+            put_gex=round(float(s.get("put_gex", 0.0) or 0.0) * gex_scale, 2),
             call_dex=round(float(s.get("call_dex", 0.0) or 0.0), 2),
             put_dex=round(float(s.get("put_dex", 0.0) or 0.0), 2),
-            net_gex=round(float(s.get("net_gex", 0.0) or 0.0), 2),
+            net_gex=round(float(s.get("net_gex", 0.0) or 0.0) * gex_scale, 2),
             net_dex=round(float(s.get("net_dex", 0.0) or 0.0), 2),
             exp_gex=exp_gex,
             exp_dex=exp_dex,
@@ -1143,7 +1144,7 @@ def _payload_dict_to_strike_response(payload: Dict[str, Any], now_iso: str) -> S
         gamma_centroid=float(payload.get("gamma_centroid", 0.0) or 0.0),
         call_put_ratio=float(payload.get("call_put_ratio", 1.0) or 1.0),
         gamma_regime=str(payload.get("gamma_regime", "Neutral")),
-        net_gex=float(payload.get("net_gex", 0.0) or 0.0),
+        net_gex=round(float(payload.get("net_gex", 0.0) or 0.0) * gex_scale, 2),
         net_dex=float(payload.get("net_dex", 0.0) or 0.0),
         expirations=sorted(list(exp_set))[:11],
         strikes=sorted(strikes_out, key=lambda x: x.strike),
@@ -1194,13 +1195,13 @@ def _fetch_ibkr_gateway_strike_distribution(
         payload, contracts = fetch_gex_dex_payload(
             ib=ib,
             symbol=symbol,
-            max_expirations=4,
+            max_expirations=30,
             max_dte=max_dte,
             min_dte=0,
             batch_timeout=4.5,
             use_cboe=False,
             allow_partial_greeks=True,
-            prefer_standard_fridays=True,
+            prefer_standard_fridays=False,
             return_contracts=True,
             spot_override=spot_override,
         )
