@@ -1108,18 +1108,21 @@ def _build_bsm_strike_distribution(
 def _payload_dict_to_strike_response(payload: Dict[str, Any], now_iso: str) -> StrikeDistributionResponse:
     """Converts GexDexCalculator output dictionary into StrikeDistributionResponse."""
     strikes_out: List[StrikeDetail] = []
+    exp_set = set(str(e) for e in (payload.get("expirations") or []))
     for s in payload.get("strikes", []):
         exp_gex: Dict[str, Dict[str, float]] = {}
         exp_dex: Dict[str, Dict[str, float]] = {}
         for exp_k, vals in (s.get("expirations") or {}).items():
+            exp_str = str(exp_k)
+            exp_set.add(exp_str)
             cg = float(vals.get("call_gex", 0.0) or 0.0)
             pg = float(vals.get("put_gex", 0.0) or 0.0)
             cd = float(vals.get("call_dex", 0.0) or 0.0)
             pd_v = float(vals.get("put_dex", 0.0) or 0.0)
             if cg != 0 or pg != 0:
-                exp_gex[str(exp_k)] = {"call": round(cg, 2), "put": round(pg, 2)}
+                exp_gex[exp_str] = {"call": round(cg, 2), "put": round(pg, 2)}
             if cd != 0 or pd_v != 0:
-                exp_dex[str(exp_k)] = {"call": round(cd, 2), "put": round(pd_v, 2)}
+                exp_dex[exp_str] = {"call": round(cd, 2), "put": round(pd_v, 2)}
         strikes_out.append(StrikeDetail(
             strike=float(s["strike"]),
             call_gex=round(float(s.get("call_gex", 0.0) or 0.0), 2),
@@ -1142,7 +1145,7 @@ def _payload_dict_to_strike_response(payload: Dict[str, Any], now_iso: str) -> S
         gamma_regime=str(payload.get("gamma_regime", "Neutral")),
         net_gex=float(payload.get("net_gex", 0.0) or 0.0),
         net_dex=float(payload.get("net_dex", 0.0) or 0.0),
-        expirations=[str(e) for e in (payload.get("expirations") or [])][:11],
+        expirations=sorted(list(exp_set))[:11],
         strikes=sorted(strikes_out, key=lambda x: x.strike),
         updated_at=now_iso,
         is_fallback=False,
@@ -1153,6 +1156,7 @@ def _fetch_ibkr_gateway_strike_distribution(
     symbol: str,
     max_dte: int,
     now_iso: str,
+    spot_hint: Optional[float] = None,
 ) -> tuple[Optional[StrikeDistributionResponse], Optional[str]]:
     """Connects to IBKR Gateway via ib_async, extracts 0-max_dte chain, and caches contracts."""
     try:
@@ -1186,6 +1190,7 @@ def _fetch_ibkr_gateway_strike_distribution(
         if not connected:
             return None, f"IBKR Gateway connect failed ({host}:{port}): {last_err}"
 
+        spot_override = _resolve_overnight_spot(symbol, spot_hint, 0.0) or None
         payload, contracts = fetch_gex_dex_payload(
             ib=ib,
             symbol=symbol,
@@ -1197,6 +1202,7 @@ def _fetch_ibkr_gateway_strike_distribution(
             allow_partial_greeks=True,
             prefer_standard_fridays=True,
             return_contracts=True,
+            spot_override=spot_override,
         )
         if not payload or not payload.get("strikes"):
             return None, f"IBKR Gateway returned 0 strikes for {symbol}."
@@ -1298,7 +1304,7 @@ def get_ibkr_strike_distribution(
         )
 
     # 2. Live / Frozen IBKR Gateway Socket Extraction (0 - max_dte)
-    ibkr_dist, ibkr_err = _fetch_ibkr_gateway_strike_distribution(symbol, max_dte, now_iso)
+    ibkr_dist, ibkr_err = _fetch_ibkr_gateway_strike_distribution(symbol, max_dte, now_iso, spot_hint=spot_hint)
     if ibkr_dist is not None:
         _IBKR_STRIKE_CACHE[cache_key] = (now_ts, ibkr_dist)
         return ibkr_dist
