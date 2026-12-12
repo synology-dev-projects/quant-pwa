@@ -1084,7 +1084,7 @@ def _build_bsm_strike_distribution(
 
     net_gex_tot = total_call_gex + total_put_gex
     net_dex_tot = total_call_dex + total_put_dex
-    cp_ratio = round(abs(total_call_gex / total_put_gex), 2) if total_put_gex != 0 else 1.0
+    cp_ratio = round(abs(total_call_dex / total_put_dex), 2) if total_put_dex != 0 else 1.0
     gamma_regime = "Positive (Long Gamma / Volatility Dampening)" if net_gex_tot >= 0 else "Negative (Short Gamma / Volatility Acceleration)"
 
     return StrikeDistributionResponse(
@@ -1197,7 +1197,7 @@ def _fetch_ibkr_gateway_strike_distribution(
             max_expirations=4,
             max_dte=max_dte,
             min_dte=0,
-            batch_timeout=2.5,
+            batch_timeout=4.5,
             use_cboe=False,
             allow_partial_greeks=True,
             prefer_standard_fridays=True,
