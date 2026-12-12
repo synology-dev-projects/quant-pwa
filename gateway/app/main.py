@@ -37,6 +37,7 @@ from app.routers.economic_events import router as economic_events_router
 from app.routers.market_overview import router as market_overview_router
 from app.engine.service import gexdex_service
 from app.engine.level_alert_monitor import level_alert_monitor
+from app.engine.ibkr_cache_warmer import ibkr_cache_warmer
 
 import collections
 from collections import deque
@@ -72,17 +73,22 @@ async def lifespan(app: FastAPI):
 
     # Startup: Initialize MCP Client Hub
     await mcp_client_manager.initialize()
-    # Startup: SPX Quant Buy/Sell Level Proximity Alert Engine
+    # Startup: SPX Quant Buy/Sell Level Proximity Alert Engine & Daily 3:50 PM ET IBKR Cache Warmer
     level_alert_monitor.start()
     alert_monitor_task = asyncio.create_task(level_alert_monitor.run_loop())
+    ibkr_cache_warmer.start()
+    ibkr_warmer_task = asyncio.create_task(ibkr_cache_warmer.run_loop())
     yield
-    # Shutdown: Stop alert monitor & cancel task
+    # Shutdown: Stop background monitors & cancel tasks
+    ibkr_cache_warmer.stop()
+    ibkr_warmer_task.cancel()
     level_alert_monitor.stop()
     alert_monitor_task.cancel()
-    try:
-        await alert_monitor_task
-    except asyncio.CancelledError:
-        pass
+    for bg_task in (alert_monitor_task, ibkr_warmer_task):
+        try:
+            await bg_task
+        except asyncio.CancelledError:
+            pass
     # Shutdown: Close active MCP sessions
     await mcp_client_manager.close()
 

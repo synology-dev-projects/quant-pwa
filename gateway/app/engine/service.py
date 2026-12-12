@@ -1208,7 +1208,13 @@ def _fetch_ibkr_gateway_strike_distribution(
         if not payload or not payload.get("strikes"):
             return None, f"IBKR Gateway returned 0 strikes for {symbol}."
 
-        _save_ibkr_chain_cache(symbol, contracts, float(payload.get("spot_price", 0.0) or 0.0))
+        # Persist to DB during RTH (clean modelGreeks IV), or off-hours only if no cached chain exists yet
+        if _is_rth_options_open():
+            _save_ibkr_chain_cache(symbol, contracts, float(payload.get("spot_price", 0.0) or 0.0))
+        else:
+            existing_df, _ = _load_ibkr_chain_cache(symbol)
+            if existing_df is None or existing_df.empty:
+                _save_ibkr_chain_cache(symbol, contracts, float(payload.get("spot_price", 0.0) or 0.0))
         return _payload_dict_to_strike_response(payload, now_iso), None
     except Exception as ibkr_err:
         logger.warning(f"IBKR Gateway extraction failed for {symbol}: {ibkr_err}")
@@ -1219,6 +1225,37 @@ def _fetch_ibkr_gateway_strike_distribution(
                 ib.disconnect()
         except Exception:
             pass
+
+
+def _is_rth_options_open() -> bool:
+    """Returns True during US Regular Trading Hours (Mon-Fri 9:30 AM - 4:00 PM ET)."""
+    try:
+        from app.core.temporal import get_market_status
+        return bool(get_market_status().get("is_live_trading", False))
+    except Exception:
+        return False
+
+
+def _try_db_cache_dynamic_bsm(
+    symbol: str,
+    strike_range: int,
+    now_iso: str,
+    spot_hint: Optional[float] = None,
+) -> Optional[StrikeDistributionResponse]:
+    """Loads persisted RTH IBKR chain from TimescaleDB and evaluates Dynamic BSM at live overnight spot."""
+    cached_df, spot_close = _load_ibkr_chain_cache(symbol)
+    if cached_df is None or cached_df.empty:
+        return None
+    spot_live = _resolve_overnight_spot(symbol, spot_hint, spot_close)
+    if spot_live <= 0.0:
+        return None
+    try:
+        return _build_bsm_strike_distribution(
+            symbol, cached_df, spot_live, spot_close or spot_live, strike_range, now_iso, is_fallback=False
+        )
+    except Exception as cache_bsm_err:
+        logger.warning(f"After-hours Dynamic BSM failed for {symbol}: {cache_bsm_err}")
+        return None
 
 
 def get_ibkr_strike_distribution(
@@ -1304,25 +1341,24 @@ def get_ibkr_strike_distribution(
             error_traceback=tb_str,
         )
 
+    # 1b. Off-Hours / Weekend DB-First Priority (<50ms, preserves clean RTH modelGreeks IV)
+    if not _is_rth_options_open() and not force_refresh:
+        db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint)
+        if db_dist is not None:
+            _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
+            return db_dist
+
     # 2. Live / Frozen IBKR Gateway Socket Extraction (0 - max_dte)
     ibkr_dist, ibkr_err = _fetch_ibkr_gateway_strike_distribution(symbol, max_dte, now_iso, spot_hint=spot_hint)
     if ibkr_dist is not None:
         _IBKR_STRIKE_CACHE[cache_key] = (now_ts, ibkr_dist)
         return ibkr_dist
 
-    # 3. 24/7 After-Hours / Weekend Fallback: Persisted IBKR Chain + Live Overnight Spot Dynamic BSM
-    cached_df, spot_close = _load_ibkr_chain_cache(symbol)
-    if cached_df is not None and not cached_df.empty:
-        spot_live = _resolve_overnight_spot(symbol, spot_hint, spot_close)
-        if spot_live > 0.0:
-            try:
-                dist_response = _build_bsm_strike_distribution(
-                    symbol, cached_df, spot_live, spot_close or spot_live, strike_range, now_iso, is_fallback=False
-                )
-                _IBKR_STRIKE_CACHE[cache_key] = (now_ts, dist_response)
-                return dist_response
-            except Exception as cache_bsm_err:
-                logger.warning(f"After-hours Dynamic BSM failed for {symbol}: {cache_bsm_err}")
+    # 3. 24/7 Fallback: Persisted IBKR Chain + Live Overnight Spot Dynamic BSM
+    db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint)
+    if db_dist is not None:
+        _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
+        return db_dist
 
     return StrikeDistributionResponse(
         ticker=symbol,
