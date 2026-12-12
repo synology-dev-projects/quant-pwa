@@ -1189,10 +1189,10 @@ def _fetch_ibkr_gateway_strike_distribution(
         payload, contracts = fetch_gex_dex_payload(
             ib=ib,
             symbol=symbol,
-            max_expirations=8,
+            max_expirations=4,
             max_dte=max_dte,
             min_dte=0,
-            batch_timeout=4.0,
+            batch_timeout=2.5,
             use_cboe=False,
             allow_partial_greeks=True,
             prefer_standard_fridays=True,
