@@ -1158,8 +1158,14 @@ def _fetch_ibkr_gateway_strike_distribution(
     max_dte: int,
     now_iso: str,
     spot_hint: Optional[float] = None,
+    telemetry: Optional[Any] = None,
 ) -> tuple[Optional[StrikeDistributionResponse], Optional[str]]:
     """Connects to IBKR Gateway via ib_async, extracts 0-max_dte chain, and caches contracts."""
+    from contextlib import nullcontext
+
+    def _stage(name: str):
+        return telemetry.stage(name) if telemetry is not None else nullcontext()
+
     try:
         import ib_async
         from common_lib.extractors.ibkr_gexdex import fetch_gex_dex_payload
@@ -1180,14 +1186,19 @@ def _fetch_ibkr_gateway_strike_distribution(
     ib = ib_async.IB()
     connected = False
     last_err: Optional[Exception] = None
+    attempts = 0
     try:
-        for offset in range(5):
-            try:
-                ib.connect(host, port, clientId=base_cid + offset, timeout=timeout, readonly=True)
-                connected = True
-                break
-            except Exception as conn_err:
-                last_err = conn_err
+        with _stage("ibkr_connect"):
+            for offset in range(5):
+                attempts += 1
+                try:
+                    ib.connect(host, port, clientId=base_cid + offset, timeout=timeout, readonly=True)
+                    connected = True
+                    break
+                except Exception as conn_err:
+                    last_err = conn_err
+        if telemetry is not None:
+            telemetry.set_meta("ibkr_connect_attempts", attempts)
         if not connected:
             return None, f"IBKR Gateway connect failed ({host}:{port}): {last_err}"
 
@@ -1204,17 +1215,19 @@ def _fetch_ibkr_gateway_strike_distribution(
             prefer_standard_fridays=False,
             return_contracts=True,
             spot_override=spot_override,
+            telemetry=telemetry,
         )
         if not payload or not payload.get("strikes"):
             return None, f"IBKR Gateway returned 0 strikes for {symbol}."
 
         # Persist to DB during RTH (clean modelGreeks IV), or off-hours only if no cached chain exists yet
-        if _is_rth_options_open():
-            _save_ibkr_chain_cache(symbol, contracts, float(payload.get("spot_price", 0.0) or 0.0))
-        else:
-            existing_df, _ = _load_ibkr_chain_cache(symbol)
-            if existing_df is None or existing_df.empty:
+        with _stage("ibkr_db_save"):
+            if _is_rth_options_open():
                 _save_ibkr_chain_cache(symbol, contracts, float(payload.get("spot_price", 0.0) or 0.0))
+            else:
+                existing_df, _ = _load_ibkr_chain_cache(symbol)
+                if existing_df is None or existing_df.empty:
+                    _save_ibkr_chain_cache(symbol, contracts, float(payload.get("spot_price", 0.0) or 0.0))
         return _payload_dict_to_strike_response(payload, now_iso), None
     except Exception as ibkr_err:
         logger.warning(f"IBKR Gateway extraction failed for {symbol}: {ibkr_err}")
@@ -1274,53 +1287,129 @@ def get_ibkr_strike_distribution(
     now_ts = datetime.now(timezone.utc).timestamp()
     now_iso = datetime.now(timezone.utc).isoformat()
 
-    if not force_refresh and cache_key in _IBKR_STRIKE_CACHE:
-        cached_time, cached_dist = _IBKR_STRIKE_CACHE[cache_key]
-        if (now_ts - cached_time) < CACHE_TTL_SECONDS:
-            return cached_dist
-
-    # 1. CBOE Delayed Quotes (fast-skips if Cloudflare 403 cooldown is active)
+    from contextlib import nullcontext
     try:
-        from common_lib.connectors.cboe_oi import fetch_cboe_delayed_data
+        from common_lib.utility.request_telemetry import RequestTelemetry
+        telemetry: Optional[Any] = RequestTelemetry(
+            operation="ibkr_gexdex",
+            subject=symbol,
+            metadata={"max_dte": max_dte, "strike_range": strike_range, "force_refresh": force_refresh},
+        )
+    except ImportError:
+        telemetry = None
 
-        cboe_data = fetch_cboe_delayed_data(symbol)
-        if cboe_data:
-            rows = []
-            cboe_spot = float(spot_hint or 0.0)
-            for (exp_str, k, right), v in cboe_data.items():
-                und_p = float(v.get("und_price") or 0.0)
-                if cboe_spot <= 0.0 and und_p > 0.0:
-                    cboe_spot = und_p
-                rows.append({
-                    "strike": float(k),
-                    "expiration": exp_str,
-                    "option_type": right,
-                    "open_interest": float(v.get("open_interest") or 0.0),
-                    "iv": float(v.get("iv") or 0.20),
-                })
+    def _stage(name: str):
+        return telemetry.stage(name) if telemetry is not None else nullcontext()
 
-            if rows:
-                df = pd.DataFrame(rows)
-                all_stks = sorted(df["strike"].unique())
-                is_cboe_fallback = False
-                if cboe_spot <= 0.0:
-                    te_cached = _RAW_CACHE.get(f"{symbol}_50_25") or _RAW_CACHE.get(f"{symbol}_{max_dte}_{strike_range}")
-                    if te_cached and isinstance(te_cached, tuple) and len(te_cached) == 2 and isinstance(te_cached[1], dict) and te_cached[1].get("spot"):
-                        try:
-                            cboe_spot = float(te_cached[1]["spot"])
-                        except (TypeError, ValueError):
-                            pass
-                if cboe_spot <= 0.0:
-                    logger.warning(f"Could not resolve authentic spot price for {symbol}; falling back to median strike.")
-                    cboe_spot = float(all_stks[len(all_stks) // 2])
-                    is_cboe_fallback = True
+    tel_status = "ok"
+    tel_source = "unknown"
+    tel_error: Optional[str] = None
 
-                dist_response = _build_bsm_strike_distribution(symbol, df, cboe_spot, cboe_spot, strike_range, now_iso, is_cboe_fallback)
-                _IBKR_STRIKE_CACHE[cache_key] = (now_ts, dist_response)
-                return dist_response
-    except Exception as bsm_err:
-        tb_str = traceback.format_exc()
-        logger.warning(f"Dynamic BSM strike distribution failed for {symbol}: {bsm_err}")
+    try:
+        with _stage("memory_cache_lookup"):
+            if not force_refresh and cache_key in _IBKR_STRIKE_CACHE:
+                cached_time, cached_dist = _IBKR_STRIKE_CACHE[cache_key]
+                if (now_ts - cached_time) < CACHE_TTL_SECONDS:
+                    tel_source = "memory_cache"
+                    return cached_dist
+
+        # 1. CBOE Delayed Quotes (fast-skips if Cloudflare 403 cooldown is active)
+        try:
+            from common_lib.connectors.cboe_oi import fetch_cboe_delayed_data
+
+            with _stage("cboe_fetch"):
+                cboe_data = fetch_cboe_delayed_data(symbol)
+            if cboe_data:
+                with _stage("cboe_bsm_build"):
+                    rows = []
+                    cboe_spot = float(spot_hint or 0.0)
+                    for (exp_str, k, right), v in cboe_data.items():
+                        und_p = float(v.get("und_price") or 0.0)
+                        if cboe_spot <= 0.0 and und_p > 0.0:
+                            cboe_spot = und_p
+                        rows.append({
+                            "strike": float(k),
+                            "expiration": exp_str,
+                            "option_type": right,
+                            "open_interest": float(v.get("open_interest") or 0.0),
+                            "iv": float(v.get("iv") or 0.20),
+                        })
+
+                    if rows:
+                        df = pd.DataFrame(rows)
+                        all_stks = sorted(df["strike"].unique())
+                        is_cboe_fallback = False
+                        if cboe_spot <= 0.0:
+                            te_cached = _RAW_CACHE.get(f"{symbol}_50_25") or _RAW_CACHE.get(f"{symbol}_{max_dte}_{strike_range}")
+                            if te_cached and isinstance(te_cached, tuple) and len(te_cached) == 2 and isinstance(te_cached[1], dict) and te_cached[1].get("spot"):
+                                try:
+                                    cboe_spot = float(te_cached[1]["spot"])
+                                except (TypeError, ValueError):
+                                    pass
+                        if cboe_spot <= 0.0:
+                            logger.warning(f"Could not resolve authentic spot price for {symbol}; falling back to median strike.")
+                            cboe_spot = float(all_stks[len(all_stks) // 2])
+                            is_cboe_fallback = True
+
+                        dist_response = _build_bsm_strike_distribution(symbol, df, cboe_spot, cboe_spot, strike_range, now_iso, is_cboe_fallback)
+                        _IBKR_STRIKE_CACHE[cache_key] = (now_ts, dist_response)
+                        tel_source = "cboe"
+                        return dist_response
+        except Exception as bsm_err:
+            tb_str = traceback.format_exc()
+            logger.warning(f"Dynamic BSM strike distribution failed for {symbol}: {bsm_err}")
+            tel_status = "error"
+            tel_source = "cboe_error"
+            tel_error = str(bsm_err)
+            return StrikeDistributionResponse(
+                ticker=symbol,
+                spot_price=float(spot_hint or 0.0),
+                call_wall=0.0,
+                put_wall=0.0,
+                zero_gex_level=0.0,
+                gamma_centroid=0.0,
+                call_put_ratio=1.0,
+                gamma_regime="Error",
+                net_gex=0.0,
+                net_dex=0.0,
+                expirations=[],
+                strikes=[],
+                updated_at=now_iso,
+                is_fallback=False,
+                error_code="IBKR_BSM_CALC_ERROR",
+                error_message=f"IBKR/CBOE GEX/DEX calculation failed for {symbol}: {bsm_err}",
+                error_traceback=tb_str,
+            )
+
+        # 1b. Off-Hours / Weekend DB-First Priority (<50ms, preserves clean RTH modelGreeks IV)
+        if not _is_rth_options_open() and not force_refresh:
+            with _stage("db_cache_offhours"):
+                db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint)
+            if db_dist is not None:
+                _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
+                tel_source = "db_cache"
+                return db_dist
+
+        # 2. Live / Frozen IBKR Gateway Socket Extraction (0 - max_dte)
+        ibkr_dist, ibkr_err = _fetch_ibkr_gateway_strike_distribution(
+            symbol, max_dte, now_iso, spot_hint=spot_hint, telemetry=telemetry
+        )
+        if ibkr_dist is not None:
+            _IBKR_STRIKE_CACHE[cache_key] = (now_ts, ibkr_dist)
+            tel_source = "ibkr_gateway"
+            return ibkr_dist
+
+        # 3. 24/7 Fallback: Persisted IBKR Chain + Live Overnight Spot Dynamic BSM
+        with _stage("db_cache_fallback"):
+            db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint)
+        if db_dist is not None:
+            _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
+            tel_source = "db_fallback"
+            return db_dist
+
+        tel_status = "error"
+        tel_source = "unavailable"
+        tel_error = ibkr_err or "no cached RTH chain available"
         return StrikeDistributionResponse(
             ticker=symbol,
             spot_price=float(spot_hint or 0.0),
@@ -1329,56 +1418,20 @@ def get_ibkr_strike_distribution(
             zero_gex_level=0.0,
             gamma_centroid=0.0,
             call_put_ratio=1.0,
-            gamma_regime="Error",
+            gamma_regime="Unavailable",
             net_gex=0.0,
             net_dex=0.0,
             expirations=[],
             strikes=[],
             updated_at=now_iso,
             is_fallback=False,
-            error_code="IBKR_BSM_CALC_ERROR",
-            error_message=f"IBKR/CBOE GEX/DEX calculation failed for {symbol}: {bsm_err}",
-            error_traceback=tb_str,
+            error_code="IBKR_NO_CHAIN_DATA",
+            error_message=f"IBKR/CBOE returned no active options chain data for {symbol} ({ibkr_err or 'no cached RTH chain available'}).",
+            error_traceback="".join(traceback.format_stack(limit=6)),
         )
-
-    # 1b. Off-Hours / Weekend DB-First Priority (<50ms, preserves clean RTH modelGreeks IV)
-    if not _is_rth_options_open() and not force_refresh:
-        db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint)
-        if db_dist is not None:
-            _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
-            return db_dist
-
-    # 2. Live / Frozen IBKR Gateway Socket Extraction (0 - max_dte)
-    ibkr_dist, ibkr_err = _fetch_ibkr_gateway_strike_distribution(symbol, max_dte, now_iso, spot_hint=spot_hint)
-    if ibkr_dist is not None:
-        _IBKR_STRIKE_CACHE[cache_key] = (now_ts, ibkr_dist)
-        return ibkr_dist
-
-    # 3. 24/7 Fallback: Persisted IBKR Chain + Live Overnight Spot Dynamic BSM
-    db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint)
-    if db_dist is not None:
-        _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
-        return db_dist
-
-    return StrikeDistributionResponse(
-        ticker=symbol,
-        spot_price=float(spot_hint or 0.0),
-        call_wall=0.0,
-        put_wall=0.0,
-        zero_gex_level=0.0,
-        gamma_centroid=0.0,
-        call_put_ratio=1.0,
-        gamma_regime="Unavailable",
-        net_gex=0.0,
-        net_dex=0.0,
-        expirations=[],
-        strikes=[],
-        updated_at=now_iso,
-        is_fallback=False,
-        error_code="IBKR_NO_CHAIN_DATA",
-        error_message=f"IBKR/CBOE returned no active options chain data for {symbol} ({ibkr_err or 'no cached RTH chain available'}).",
-        error_traceback="".join(traceback.format_stack(limit=6)),
-    )
+    finally:
+        if telemetry is not None:
+            telemetry.finish(status=tel_status, source=tel_source, error=tel_error)
 
 
 # 5-Minute In-Memory SWR RAM Cache

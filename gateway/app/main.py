@@ -447,3 +447,21 @@ async def get_recent_logs(limit: int = Query(default=100, ge=1, le=200)):
     """Returns recent in-memory server log lines for debugging and trace analysis."""
     logs = list(_RECENT_LOG_BUFFER)
     return {"total": len(logs), "logs": logs[-limit:]}
+
+
+@app.get("/api/diagnostics/telemetry", summary="Get Request Latency Telemetry", dependencies=[Depends(verify_app_passcode)])
+async def get_request_telemetry(
+    operation: Optional[str] = Query(default=None),
+    limit: int = Query(default=20, ge=1, le=20),
+):
+    """Returns moving-window request stage telemetry and aggregate bottleneck summary."""
+    from common_lib.utility.request_telemetry import get_telemetry_store
+
+    store = get_telemetry_store()
+    requests = store.list_recent(operation=operation, limit=limit)
+    return {
+        "window_size": store.window_size,
+        "count": len(requests),
+        "summary": store.summary(operation=operation),
+        "requests": requests,
+    }
