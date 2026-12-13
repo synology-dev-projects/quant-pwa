@@ -1209,6 +1209,7 @@ def _fetch_ibkr_gateway_strike_distribution(
             max_expirations=30,
             max_dte=max_dte,
             min_dte=0,
+            batch_size=80,
             batch_timeout=4.5,
             use_cboe=False,
             allow_partial_greeks=True,
