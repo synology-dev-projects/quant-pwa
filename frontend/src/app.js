@@ -1,13 +1,13 @@
 import { AppState, fetchWithAuth } from './state.js?v=30';
 import { TabManager } from './tabs/tab_manager.js?v=30';
-import { OverviewView } from './tabs/overview_view.js?v=36';
-import { CockpitView } from './tabs/cockpit_view.js?v=30';
-import { RadarView } from './tabs/radar_view.js?v=31';
-import { FlowView } from './tabs/flow_view.js?v=32';
-import { WatchlistView } from './tabs/watchlist_view.js?v=33';
+import { OverviewView } from './tabs/overview_view.js?v=38';
+import { CockpitView } from './tabs/cockpit_view.js?v=38';
+import { RadarView } from './tabs/radar_view.js?v=38';
+import { FlowView } from './tabs/flow_view.js?v=38';
+import { WatchlistView } from './tabs/watchlist_view.js?v=38';
 import { Lightbox } from './components/lightbox.js?v=30';
 import { LockScreen } from './components/lock_screen.js?v=30';
-import { SettingsModal } from './components/settings_modal.js?v=30';
+import { SettingsModal } from './components/settings_modal.js?v=38';
 import { DiagnosticsModal } from './components/diagnostics_modal.js?v=30';
 import { MarketStatusBar } from './components/market_status_bar.js?v=37';
 

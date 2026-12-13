@@ -1,4 +1,4 @@
-import { QuantChart, getDteDays } from '../components/quant_chart.js?v=30';
+import { QuantChart, getDteDays } from '../components/quant_chart.js?v=38';
 import { renderMarkdown, initInteractiveTables } from '../components/message_renderer.js?v=30';
 import { AppState, fetchWithAuth } from '../state.js?v=30';
 

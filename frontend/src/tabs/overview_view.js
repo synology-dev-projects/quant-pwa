@@ -1,7 +1,7 @@
 import { fetchWithAuth } from '../state.js?v=30';
 import { CandlestickChart } from '../components/candlestick_chart.js?v=36';
 import { LevelsView } from './levels_view.js?v=36';
-import { MacroView } from './macro_view.js?v=36';
+import { MacroView } from './macro_view.js?v=38';
 
 const STORAGE_KEY = 'quant_overview_tickers';
 const DEFAULT_TICKERS = ['SPX', 'NDX', 'VIX', 'QQQ'];

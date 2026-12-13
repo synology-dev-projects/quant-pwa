@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quant-ai-v1.3.1';
+const CACHE_NAME = 'quant-ai-v1.3.2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const ASSETS_TO_CACHE = [
   './src/components/lightbox.js',
   './src/components/diagnostics_modal.js',
   './src/components/settings_modal.js',
+  './src/components/market_status_bar.js',
   './icons/icon-192.svg',
   './icons/icon-512.svg'
 ];
