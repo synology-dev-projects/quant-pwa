@@ -20,6 +20,7 @@ if hasattr(sys.stdout, "reconfigure"):
         pass
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
+FLEET_ROOT = WORKSPACE_ROOT.parent
 FLEET_ROOT = WORKSPACE_ROOT.parent if (WORKSPACE_ROOT.parent / ".agents").exists() else WORKSPACE_ROOT
 STATE_FILE = WORKSPACE_ROOT / ".protocol_state.json"
 
@@ -536,7 +537,7 @@ def cmd_audit(args):
 
     # Non-blocking system-map drift reminder during develop2 audit (hard gate enforced at promote-prod)
     if os.environ.get("PROTOCOL_TEST_AUDIT_DIFF") is None:
-        smap_script = Path("C:/Coding/VSCode/Quant System/scripts/system_map.py")
+        smap_script = FLEET_ROOT / "scripts" / "system_map.py"
         if smap_script.exists():
             subprocess.run([sys.executable, str(smap_script), "check", "--warn-only"], cwd=str(smap_script.parent.parent))
 
@@ -662,7 +663,7 @@ def cmd_promote_prod(args):
         sys.exit(1)
 
     # Hard drift gate: guarantee quant-architecture/system-map.yaml & generated docs match code before master push
-    smap_script = Path("C:/Coding/VSCode/Quant System/scripts/system_map.py")
+    smap_script = FLEET_ROOT / "scripts" / "system_map.py"
     if smap_script.exists() and not os.environ.get("PROTOCOL_SKIP_SYSTEM_MAP"):
         print("🗺️  [SYSTEM-MAP GATE] Verifying living architecture map against codebase...")
         smap_res = subprocess.run([sys.executable, str(smap_script), "check"], cwd=str(smap_script.parent.parent))
@@ -672,7 +673,7 @@ def cmd_promote_prod(args):
             sys.exit(1)
 
     # 0. Automate version & build bump on quant-pwa prior to production merge
-    quant_pwa_root = Path("C:/Coding/VSCode/Quant System/quant-pwa")
+    quant_pwa_root = WORKSPACE_ROOT
     bump_script = quant_pwa_root / "scripts" / "bump_version.py"
     if bump_script.exists():
         print("🏷️  [AUTO-BUMP] Executing version & daily build incrementation for quant-pwa...")
@@ -698,11 +699,11 @@ def cmd_promote_prod(args):
         "quant-pwa",
     ]
     try:
-        smap_dir = str(Path("C:/Coding/VSCode/Quant System/scripts"))
+        smap_dir = str(FLEET_ROOT / "scripts")
         if smap_dir not in sys.path:
             sys.path.insert(0, smap_dir)
         from system_map import load_fleet_config
-        cfg = load_fleet_config(Path("C:/Coding/VSCode/Quant System"))
+        cfg = load_fleet_config(FLEET_ROOT)
         ssot_repos = list(cfg.get("tier_1", [])) + list(cfg.get("tier_2", [])) + list(cfg.get("tier_3", []))
         if ssot_repos:
             repos_to_sync = ssot_repos
@@ -713,8 +714,8 @@ def cmd_promote_prod(args):
     for r in repos_to_sync:
         if (WORKSPACE_ROOT / r).is_dir():
             rpaths = [WORKSPACE_ROOT / r]
-        elif (Path("C:/Coding/VSCode/Quant System") / r).is_dir():
-            rpaths = [Path("C:/Coding/VSCode/Quant System") / r]
+        elif (FLEET_ROOT / r).is_dir():
+            rpaths = [FLEET_ROOT / r]
             if WORKSPACE_ROOT.name == r and WORKSPACE_ROOT != rpaths[0]:
                 rpaths.append(WORKSPACE_ROOT)
         elif WORKSPACE_ROOT.name == r:
