@@ -757,7 +757,6 @@ export class CockpitView {
     if (!chartSlot) return;
 
     let strikes = (gex.strikes && Array.isArray(gex.strikes)) ? gex.strikes : (data.strikes || []);
-    const sourceLabel = this.activeDataSource === 'ibkr' ? 'IBKR' : 'TradingEdge';
     const ticker = data.ticker || gex.ticker || this.currentTicker || 'QUANT';
 
     if (strikes.length === 0) {
