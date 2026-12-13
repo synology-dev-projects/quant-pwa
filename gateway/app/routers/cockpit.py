@@ -222,9 +222,20 @@ async def get_cockpit_full_payload(ticker: str, force_refresh: bool = False) -> 
     metrics = _calculate_cockpit_metrics(gex_data, flow_df)
     flow_records = _format_flow_records(flow_df)
 
+    now_iso = datetime.now(timezone.utc).isoformat()
+    if isinstance(gex_data, dict):
+        gex_data.setdefault("as_of_timestamp", gex_data.get("timestamp") or now_iso)
+        if not gex_data.get("data_source_label"):
+            gex_data["data_source_label"] = "TRADINGEDGE CACHE" if gex_data.get("is_fallback") else "TRADINGEDGE"
+    if isinstance(ibkr_data, dict):
+        ibkr_data.setdefault("as_of_timestamp", ibkr_data.get("timestamp") or now_iso)
+        if not ibkr_data.get("data_source_label"):
+            ibkr_data["data_source_label"] = "IBKR CACHE" if ibkr_data.get("is_fallback") else "IBKR LIVE"
+
     raw_payload = {
         "ticker": clean_ticker,
         "status": "ok",
+        "as_of_timestamp": now_iso,
         "gex": gex_data,
         "ibkr_gex": ibkr_data,
         "flow": {

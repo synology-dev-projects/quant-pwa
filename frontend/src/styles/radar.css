@@ -530,3 +530,68 @@
     font-size: 0.65rem;
   }
 }
+
+
+/* === Tier 1 Radar Regime, Net 7D & Wall Range Gauge === */
+.radar-regime-pill {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  letter-spacing: 0.03em;
+}
+.radar-regime-pill.pos {
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+.radar-regime-pill.neg {
+  color: #f43f5e;
+  background: rgba(244, 63, 94, 0.12);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+.radar-regime-pill.neutral {
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+.radar-net-prem.net-bull { color: #10b981; }
+.radar-net-prem.net-bear { color: #f43f5e; }
+.radar-net-prem.net-flat { color: #94a3b8; }
+.radar-wall-gauge {
+  display: flex;
+  align-items: center;
+  min-width: 72px;
+  padding: 0 4px;
+}
+.radar-wall-gauge .gauge-track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #1e293b;
+  border: 1px solid rgba(51, 65, 85, 0.5);
+}
+.radar-wall-gauge .gauge-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f43f5e, #38bdf8, #10b981);
+  opacity: 0.65;
+}
+.radar-wall-gauge .gauge-dot {
+  position: absolute;
+  top: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f8fafc;
+  border: 1.5px solid #38bdf8;
+  transform: translate(-50%, -50%);
+}
+.radar-gauge-na { color: #64748b; }

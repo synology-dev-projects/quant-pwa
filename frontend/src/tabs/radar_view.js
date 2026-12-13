@@ -56,12 +56,9 @@ export class RadarView {
             <span class="ribbon-label">TOP FLOW:</span>
             <strong class="ribbon-val accent-gold" id="radarTopFlow">-</strong>
           </div>
-          <div class="radar-ribbon-hint">
-            <span>💡 Click any ticker to inspect in Cockpit ↗</span>
-          </div>
         </div>
 
-        <!-- Segmented Source Filter Pills -->
+        <!-- Segmented Source & Regime Filter Pills -->
         <div class="radar-filter-bar" id="radarFilterBar">
           <div class="radar-filter-group" id="radarFilterGroup" role="tablist" aria-label="Filter Ticker Source">
             <button type="button" class="radar-filter-pill active" data-filter="all" id="filterAllBtn">
@@ -76,6 +73,14 @@ export class RadarView {
               <span class="radar-pill-label">⚡ FLOW LEADERS</span>
               <span class="radar-pill-badge" id="radarCountFlow">0</span>
             </button>
+            <button type="button" class="radar-filter-pill pill-gex-pos" data-filter="pos_gex" id="filterPosGexBtn">
+              <span class="radar-pill-label">+GEX</span>
+              <span class="radar-pill-badge" id="radarCountPosGex">0</span>
+            </button>
+            <button type="button" class="radar-pill-gex-neg radar-filter-pill" data-filter="neg_gex" id="filterNegGexBtn">
+              <span class="radar-pill-label">-GEX</span>
+              <span class="radar-pill-badge" id="radarCountNegGex">0</span>
+            </button>
           </div>
         </div>
 
@@ -87,11 +92,14 @@ export class RadarView {
                 <tr>
                   <th data-col="ticker" class="sortable col-ticker">TICKER</th>
                   <th data-col="spot_price" class="sortable col-num">SPOT</th>
+                  <th data-col="net_gex" class="sortable col-regime">REGIME</th>
                   <th data-col="call_put_ratio" class="sortable col-ratio">C/P RATIO</th>
                   <th data-col="prints_3d" class="sortable col-num">PRINTS (3D)</th>
                   <th data-col="prints_7d" class="sortable col-num">PRINTS (7D)</th>
                   <th data-col="premium_3d" class="sortable col-prem">PREM (3D)</th>
                   <th data-col="premium_7d" class="sortable col-prem sort-desc">PREM (7D)</th>
+                  <th data-col="net_premium_7d" class="sortable col-prem">NET 7D</th>
+                  <th class="col-range">WALL RANGE</th>
                   <th data-col="call_wall" class="sortable col-num">CALL WALL</th>
                   <th data-col="put_wall" class="sortable col-num">PUT WALL</th>
                   <th data-col="zero_flip" class="sortable col-num">ZERO FLIP</th>
@@ -99,7 +107,7 @@ export class RadarView {
               </thead>
               <tbody id="radarTableBody">
                 <tr>
-                  <td colspan="10" class="radar-loading-cell">
+                  <td colspan="13" class="radar-loading-cell">
                     <div class="cockpit-loading-block">
                       <div class="typing-indicator"><span></span><span></span><span></span></div>
                       <span class="loading-label">Loading Confluence Radar unified matrix...</span>
@@ -242,7 +250,7 @@ export class RadarView {
     if (tbody) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="10" class="radar-loading-cell">
+          <td colspan="13" class="radar-loading-cell">
             <div class="cockpit-loading-block">
               <div class="typing-indicator"><span></span><span></span><span></span></div>
               <span class="loading-label">Loading Confluence Radar unified matrix...</span>
@@ -259,7 +267,7 @@ export class RadarView {
     if (tbody) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="10" class="radar-empty-cell error">
+          <td colspan="13" class="radar-empty-cell error">
             ⚠️ Failed to load Confluence Radar data. Please retry.
           </td>
         </tr>
@@ -320,6 +328,15 @@ export class RadarView {
         : allRows.filter(r => (r.source_scorecards || []).some(x => x !== 'WATCHLIST')).length;
       countFlowEl.textContent = `${flowCount}`;
     }
+
+    const countPosEl = this.container.querySelector('#radarCountPosGex');
+    if (countPosEl) {
+      countPosEl.textContent = `${allRows.filter(r => this.isPositiveGex(r)).length}`;
+    }
+    const countNegEl = this.container.querySelector('#radarCountNegGex');
+    if (countNegEl) {
+      countNegEl.textContent = `${allRows.filter(r => this.isNegativeGex(r)).length}`;
+    }
   }
 
   handleSort(column) {
@@ -352,11 +369,15 @@ export class RadarView {
     if (!this.currentData || !this.currentData.rows) return [];
     let rows = [...this.currentData.rows];
 
-    // Filter by active source pill
+    // Filter by active source or regime pill
     if (this.activeFilter === 'watchlist') {
       rows = rows.filter(r => r.is_watchlist || (r.source_scorecards && r.source_scorecards.includes('WATCHLIST')));
     } else if (this.activeFilter === 'flow') {
       rows = rows.filter(r => (r.source_scorecards || []).some(x => x !== 'WATCHLIST'));
+    } else if (this.activeFilter === 'pos_gex') {
+      rows = rows.filter(r => this.isPositiveGex(r));
+    } else if (this.activeFilter === 'neg_gex') {
+      rows = rows.filter(r => this.isNegativeGex(r));
     }
 
     const col = this.sortColumn || 'premium_7d';
@@ -413,6 +434,45 @@ export class RadarView {
     return 'ratio-mid ratio-yellow';
   }
 
+  isPositiveGex(r) {
+    if (!r) return false;
+    if (typeof r.net_gex === 'number' && !isNaN(r.net_gex) && r.net_gex !== 0) return r.net_gex > 0;
+    if (typeof r.spot_price === 'number' && typeof r.zero_flip === 'number' && r.zero_flip > 0) {
+      return r.spot_price >= r.zero_flip;
+    }
+    const reg = String(r.gamma_regime || '').toLowerCase();
+    return reg.includes('positive') || reg.includes('bullish') || reg.includes('+gex');
+  }
+
+  isNegativeGex(r) {
+    if (!r) return false;
+    if (typeof r.net_gex === 'number' && !isNaN(r.net_gex) && r.net_gex !== 0) return r.net_gex < 0;
+    if (typeof r.spot_price === 'number' && typeof r.zero_flip === 'number' && r.zero_flip > 0) {
+      return r.spot_price < r.zero_flip;
+    }
+    const reg = String(r.gamma_regime || '').toLowerCase();
+    return reg.includes('negative') || reg.includes('bearish') || reg.includes('-gex');
+  }
+
+  renderWallGauge(r) {
+    const spot = Number(r?.spot_price);
+    const pw = Number(r?.put_wall);
+    const cw = Number(r?.call_wall);
+    if (!(spot > 0 && pw > 0 && cw > pw)) {
+      return '<span class="radar-gauge-na">—</span>';
+    }
+    const pct = Math.max(0, Math.min(100, ((spot - pw) / (cw - pw)) * 100));
+    const title = `Put Wall $${pw.toFixed(0)} · Spot $${spot.toFixed(2)} (${pct.toFixed(0)}%) · Call Wall $${cw.toFixed(0)}`;
+    return `
+      <div class="radar-wall-gauge" title="${title}">
+        <span class="gauge-track">
+          <span class="gauge-fill" style="width:${pct.toFixed(1)}%"></span>
+          <span class="gauge-dot" style="left:${pct.toFixed(1)}%"></span>
+        </span>
+      </div>
+    `;
+  }
+
   renderRows() {
     if (!this.container || !this.currentData) return;
     const tbody = this.container.querySelector('#radarTableBody');
@@ -423,7 +483,7 @@ export class RadarView {
       const filterLabel = this.activeFilter === 'watchlist' ? 'watchlist ' : this.activeFilter === 'flow' ? 'flow leader ' : '';
       tbody.innerHTML = `
         <tr>
-          <td colspan="10" class="radar-empty-cell">
+          <td colspan="13" class="radar-empty-cell">
             No qualifying ${filterLabel}tickers found for session ${this.selectedDate || 'current'}.
           </td>
         </tr>
@@ -435,6 +495,17 @@ export class RadarView {
       const ratioClass = this.getRatioClass(r.call_put_ratio);
       const isWl = r.is_watchlist || (r.source_scorecards && r.source_scorecards.includes('WATCHLIST'));
       const wlBadge = isWl ? `<span class="radar-tag-pill tag-watchlist" title="On User Watchlist">⭐ WL</span>` : '';
+      const isPos = this.isPositiveGex(r);
+      const isNeg = this.isNegativeGex(r);
+      const regimeBadge = isPos
+        ? '<span class="radar-regime-pill pos">+GEX</span>'
+        : isNeg
+          ? '<span class="radar-regime-pill neg">-GEX</span>'
+          : '<span class="radar-regime-pill neutral">NEUT</span>';
+      const netVal = Number(r.net_premium_7d || 0);
+      const netCls = netVal > 0 ? 'net-bull' : netVal < 0 ? 'net-bear' : 'net-flat';
+      const netFmt = r.formatted_net_premium_7d || '$0';
+      const gaugeHtml = this.renderWallGauge(r);
       return `
         <tr data-ticker="${r.ticker}" title="Open ${r.ticker} in Cockpit">
           <td class="col-ticker">
@@ -444,11 +515,14 @@ export class RadarView {
             </div>
           </td>
           <td class="col-num">${r.formatted_spot_price}</td>
+          <td class="col-regime">${regimeBadge}</td>
           <td class="col-ratio"><span class="radar-ratio-pill ${ratioClass}">${r.call_put_ratio}</span></td>
           <td class="col-num"><strong class="flow-metric-primary">${r.prints_3d}</strong></td>
           <td class="col-num"><strong class="flow-metric-primary">${r.prints_7d}</strong></td>
           <td class="col-prem"><span class="flow-metric-secondary">${r.formatted_premium_3d}</span></td>
           <td class="col-prem"><strong class="flow-metric-primary metric-gold">${r.formatted_premium_7d}</strong></td>
+          <td class="col-prem"><strong class="radar-net-prem ${netCls}">${netFmt}</strong></td>
+          <td class="col-range">${gaugeHtml}</td>
           <td class="col-num">${r.formatted_call_wall}</td>
           <td class="col-num">${r.formatted_put_wall}</td>
           <td class="col-num">${r.formatted_zero_flip}</td>

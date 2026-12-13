@@ -9,6 +9,7 @@ import { Lightbox } from './components/lightbox.js?v=30';
 import { LockScreen } from './components/lock_screen.js?v=30';
 import { SettingsModal } from './components/settings_modal.js?v=30';
 import { DiagnosticsModal } from './components/diagnostics_modal.js?v=30';
+import { MarketStatusBar } from './components/market_status_bar.js?v=37';
 
 class App {
   constructor() {
@@ -27,11 +28,13 @@ class App {
     this.tabManager = null;
     this.lockScreen = null;
     this.settingsModal = null;
+    this.marketStatusBar = null;
 
     this.init();
   }
 
   async init() {
+    this.initMarketStatusBar();
     this.initTabs();
     this.initLockScreen();
     this.initSettingsModal();
@@ -65,6 +68,9 @@ class App {
   }
 
   onUnlocked() {
+    if (this.marketStatusBar) {
+      this.marketStatusBar.start();
+    }
     // Clear any stale unauthenticated caches
     if (this.cockpitView && this.cockpitView.dataCache) {
       this.cockpitView.dataCache.clear();
@@ -183,16 +189,25 @@ class App {
     this.tabManager.switchTab(activeTab);
   }
 
+  initMarketStatusBar() {
+    const mount = document.getElementById('marketStatusBar');
+    if (mount) {
+      this.marketStatusBar = new MarketStatusBar(mount);
+    }
+  }
+
   initSettingsModal() {
     this.settingsModal = new SettingsModal({
       onSettingsChanged: () => {},
       onLockApp: () => {
+        this.marketStatusBar?.stop();
         this.lockScreen?.show();
       }
     });
   }
 
   handleUnauthorized(message) {
+    this.marketStatusBar?.stop();
     AppState.clearSession();
     if (this.lockScreen) {
       this.lockScreen.show();

@@ -109,6 +109,8 @@ class RadarUnifiedRow(BaseModel):
     formatted_premium_3d: str = "$0"
     premium_7d: float = 0.0
     formatted_premium_7d: str = "$0"
+    net_premium_7d: float = 0.0
+    formatted_net_premium_7d: str = "$0"
     call_wall: Optional[float] = None
     formatted_call_wall: str = "N/A"
     put_wall: Optional[float] = None
@@ -225,7 +227,8 @@ def get_unified_radar_table(
                     COUNT(*) FILTER (WHERE trade_date = ANY(:dates_3d)) AS prints_3d,
                     COALESCE(SUM(premium) FILTER (WHERE trade_date = ANY(:dates_3d)), 0) AS premium_3d,
                     COUNT(*) FILTER (WHERE trade_date = ANY(:dates_7d)) AS prints_7d,
-                    COALESCE(SUM(premium) FILTER (WHERE trade_date = ANY(:dates_7d)), 0) AS premium_7d
+                    COALESCE(SUM(premium) FILTER (WHERE trade_date = ANY(:dates_7d)), 0) AS premium_7d,
+                    COALESCE(SUM(CASE WHEN order_type IN ('BUY_CALL', 'SELL_PUT') THEN premium WHEN order_type IN ('BUY_PUT', 'SELL_CALL') THEN -premium ELSE 0 END) FILTER (WHERE trade_date = ANY(:dates_7d)), 0) AS net_premium_7d
                 FROM unusual_option_flow_te
                 WHERE trade_date = ANY(:dates_7d)
                   AND strike_price > 0
@@ -254,6 +257,8 @@ def get_unified_radar_table(
             p7 = int(f.get("prints_7d", 0)) if f else 0
             prem3 = float(f.get("premium_3d", 0.0)) if f else 0.0
             prem7 = float(f.get("premium_7d", 0.0)) if f else 0.0
+            net_prem7 = float(f.get("net_premium_7d", 0.0)) if f else 0.0
+            fmt_net_prem7 = f"+{_format_currency(net_prem7)}" if net_prem7 > 0 else _format_currency(net_prem7)
 
             raw_scorecards = s.get("source_scorecards") if s else None
             scorecard_list: List[str] = []
@@ -278,6 +283,8 @@ def get_unified_radar_table(
                 formatted_premium_3d=_format_currency(prem3),
                 premium_7d=prem7,
                 formatted_premium_7d=_format_currency(prem7),
+                net_premium_7d=net_prem7,
+                formatted_net_premium_7d=fmt_net_prem7,
                 call_wall=cw_val,
                 formatted_call_wall=_format_price(cw_val),
                 put_wall=pw_val,

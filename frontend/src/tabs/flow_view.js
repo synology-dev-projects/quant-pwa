@@ -71,10 +71,9 @@ export class FlowView {
           </div>
         </div>
 
-        <!-- Info Ribbon with Included Dates & Drill-Down Hint -->
+        <!-- Info Ribbon with Included Dates -->
         <div class="flow-info-ribbon">
           <span>📅 Sessions: <strong class="flow-info-dates" id="flowDatesText">Resolving market days...</strong></span>
-          <span>💡 Click any ticker to inspect in Cockpit ↗</span>
         </div>
 
         <!-- 3 Primary Ranking Sections Grid -->
@@ -89,7 +88,6 @@ export class FlowView {
               </div>
               <span class="flow-card-badge badge-gold">TOP 5</span>
             </div>
-            <div class="flow-card-subtitle">Top 5 bullish symbols by dollar premium spent on calls & put-sales</div>
             <div class="flow-table-wrapper">
               <table class="flow-table">
                 <thead>
@@ -117,7 +115,6 @@ export class FlowView {
               </div>
               <span class="flow-card-badge badge-green">TOP 5</span>
             </div>
-            <div class="flow-card-subtitle">Top 5 bullish symbols by frequency of bullish sweeps & blocks</div>
             <div class="flow-table-wrapper">
               <table class="flow-table">
                 <thead>
@@ -145,7 +142,6 @@ export class FlowView {
               </div>
               <span class="flow-card-badge badge-blood">TOP 5</span>
             </div>
-            <div class="flow-card-subtitle">Top 5 bearish symbols by dollar premium spent on puts & call-sales</div>
             <div class="flow-table-wrapper">
               <table class="flow-table">
                 <thead>
@@ -173,7 +169,6 @@ export class FlowView {
               </div>
               <span class="flow-card-badge badge-red">TOP 5</span>
             </div>
-            <div class="flow-card-subtitle">Top 5 bearish symbols by frequency of bearish sweeps & blocks</div>
             <div class="flow-table-wrapper">
               <table class="flow-table">
                 <thead>

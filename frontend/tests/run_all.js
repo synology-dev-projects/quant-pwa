@@ -20,6 +20,7 @@ const testSuites = [
   'test_levels_conviction_cards.js',
   'test_vertical_table_ui.js',
   'test_auth_guard.js',
+  'test_tier1_ui_upgrades.js',
   'audit_layout.js'
 ];
 

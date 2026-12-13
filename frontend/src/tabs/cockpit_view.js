@@ -90,6 +90,7 @@ export class CockpitView {
               <div class="panel-title-group">
                 <span class="panel-badge-icon">📊</span>
                 <h2 class="panel-title">Interactive Options Exposure</h2>
+                <span class="cockpit-provenance-badge" id="cockpitProvenanceBadge" style="display:none;"></span>
               </div>
               <div class="chart-controls-group">
                 <!-- Source Toggle: TradingEdge vs IBKR -->
@@ -115,23 +116,31 @@ export class CockpitView {
               </div>
             </div>
 
-            <!-- Key Levels Strip -->
+            <!-- Key Levels Strip (5-Cell Unified Strip with Distance & Regime) -->
             <div class="cockpit-key-levels" id="cockpitKeyLevels">
               <div class="key-level-item">
                 <span class="kl-lbl">Spot Price</span>
                 <span class="kl-val val-spot" id="klSpot">--</span>
               </div>
               <div class="key-level-item">
+                <span class="kl-lbl">Net GEX</span>
+                <span class="kl-val" id="klNetGex">--</span>
+                <span class="kl-sub" id="klRegimePill"></span>
+              </div>
+              <div class="key-level-item">
                 <span class="kl-lbl">Zero Flip</span>
                 <span class="kl-val val-flip" id="klFlip">--</span>
+                <span class="kl-sub" id="klFlipDist"></span>
               </div>
               <div class="key-level-item">
                 <span class="kl-lbl">Call Wall</span>
                 <span class="kl-val val-call" id="klCallWall">--</span>
+                <span class="kl-sub" id="klCallDist"></span>
               </div>
               <div class="key-level-item">
                 <span class="kl-lbl">Put Wall</span>
                 <span class="kl-val val-put" id="klPutWall">--</span>
+                <span class="kl-sub" id="klPutDist"></span>
               </div>
             </div>
 
@@ -541,6 +550,8 @@ export class CockpitView {
     const gatewayBase = AppState.getGatewayUrl() || '';
     const synthBox = this.container?.querySelector('#synthesisMarkdown');
     let accumulatedText = '';
+    let streamFailed = false;
+    let failReason = '';
     this.isStreaming = true;
 
     try {
@@ -583,6 +594,11 @@ export class CockpitView {
               }
               try {
                 const parsed = JSON.parse(dataStr);
+                if (parsed.type === 'error') {
+                  streamFailed = true;
+                  failReason = parsed.message || 'Synthesis stream error';
+                  break;
+                }
                 const tokenChunk = parsed.content || parsed.text || parsed.token || '';
                 if (tokenChunk && tokenChunk !== '[DONE]') {
                   accumulatedText += tokenChunk;
@@ -598,7 +614,8 @@ export class CockpitView {
           }
         }
       } else {
-        await this.simulateSynthesisStream(ticker, synthBox);
+        streamFailed = true;
+        failReason = `HTTP ${res.status || 'ERROR'}`;
       }
     } catch (err) {
       if (err.name === 'AbortError') return;
@@ -606,57 +623,38 @@ export class CockpitView {
         console.warn('Session expired during synthesis stream');
         return;
       }
-      await this.simulateSynthesisStream(ticker, synthBox);
+      streamFailed = true;
+      failReason = err.message || 'Network error';
     } finally {
       this.isStreaming = false;
       const liveTag = this.container?.querySelector('#panelLiveTag');
-      if (liveTag) {
+      if (streamFailed && !accumulatedText.trim()) {
+        this.renderSynthesisUnavailable(ticker, synthBox, failReason);
+        if (liveTag) {
+          liveTag.innerHTML = `<span class="status-dot dot-degraded"></span><span class="tag-text">DEGRADED</span>`;
+        }
+      } else if (liveTag) {
         liveTag.innerHTML = `<span class="status-dot dot-live"></span><span class="tag-text">LIVE</span>`;
       }
     }
   }
 
-  async simulateSynthesisStream(ticker, synthBox) {
+  renderSynthesisUnavailable(ticker, synthBox, reason = '') {
     if (!synthBox) return;
-
-    const confluenceBias = this.cockpitData?.confluence_bias || 'NEUTRAL PIN';
-    const spot = this.cockpitData?.spot_price || 135.00;
-    const callWall = this.cockpitData?.call_wall || (spot * 1.08);
-    const putWall = this.cockpitData?.put_wall || (spot * 0.92);
-    const zeroFlip = this.cockpitData?.zero_flip || (spot * 0.98);
-    const regime = this.cockpitData?.gamma_regime || 'Positive Gamma (+GEX)';
-    const metrics = this.cockpitData?.metrics || {};
-    const callPct = metrics.call_pct !== undefined ? metrics.call_pct : 65.0;
-
-    const records = this.cockpitData?.flow?.records || [];
-    let notableFlowMd = `• **Notable Flow**:\n  • **TOP PREMIUM**:\n    - NONE FOUND\n  • **NOTABLE OTM**:\n    - NONE FOUND`;
-    if (records.length > 0) {
-      let tpLines = [];
-      if (records.length >= 10) {
-        const sortedByPrem = [...records].sort((a, b) => (Number(b.PREMIUM) || 0) - (Number(a.PREMIUM) || 0));
-        tpLines = sortedByPrem.map((r, i) => {
-          const p = Number(r.PREMIUM || 0);
-          const pStr = p >= 1e9 ? `$${(p / 1e9).toFixed(2)}B` : p >= 1e6 ? `$${(p / 1e6).toFixed(1)}M` : `$${Math.round(p / 1e3)}K`;
-          const rStr = i === 0 ? '1st' : i === 1 ? '2nd' : i === 2 ? '3rd' : `${i + 1}th`;
-          return `    - ${ticker} ${pStr} PREMIUM (${rStr})`;
-        });
-      }
-
-      const otmLines = records
-        .filter(r => Math.abs(Number(r.STRIKE_OTM_PCT || 0)) >= 10.0)
-        .map(r => `    - ${ticker} ${Math.abs(Number(r.STRIKE_OTM_PCT || 0)).toFixed(0)}% OTM exp 2 weeks`);
-
-      notableFlowMd = `• **Notable Flow**:\n  • **TOP PREMIUM**:\n${tpLines.length ? tpLines.join('\n') : '    - NONE FOUND'}\n  • **NOTABLE OTM**:\n${otmLines.length ? otmLines.join('\n') : '    - NONE FOUND'}`;
+    const safeReason = this.escapeHtml(reason || 'Synthesis stream unavailable');
+    synthBox.innerHTML = `
+      <div class="synthesis-degraded-state" role="alert">
+        <p class="degraded-title">Quantitative synthesis unavailable for ${this.escapeHtml(ticker)}</p>
+        <p class="degraded-reason">${safeReason}</p>
+        <button type="button" class="cockpit-retry-btn" id="cockpitSynthRetryBtn">Retry Synthesis</button>
+      </div>
+    `;
+    const retryBtn = synthBox.querySelector('#cockpitSynthRetryBtn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', () => {
+        this.searchTicker(ticker, true);
+      });
     }
-
-    const thesisMarkdown = `
-### Microstructure Snapshot
-• **Regime & Volatility**: **${regime}**. Spot (**$${spot.toFixed(2)}**) trades ${spot >= zeroFlip ? 'above' : 'below'} Zero Flip (**$${zeroFlip.toFixed(2)}**), indicating ${spot >= zeroFlip ? 'dampened' : 'elevated'} intraday volatility.
-• **Key Structural Walls**: **Call Wall at $${callWall.toFixed(2)}** marks primary overhead dealer supply; **Put Wall at $${putWall.toFixed(2)}** acts as structural downside cushion.
-${notableFlowMd}
-    `.trim();
-
-    synthBox.innerHTML = renderMarkdown(thesisMarkdown);
   }
 
   renderDataPanels(data) {
@@ -693,17 +691,66 @@ ${notableFlowMd}
     const flip = Number(gex.zero_gex_level || metrics.zero_gamma_flip || data.zero_flip || spot);
     const callWall = Number(gex.call_wall || metrics.call_wall || data.call_wall || 0);
     const putWall = Number(gex.put_wall || metrics.put_wall || data.put_wall || 0);
-    const cpRatio = Number(gex.call_put_ratio || data.call_put_ratio || 1.0);
+    const netGex = Number(gex.net_gex ?? metrics.net_gex ?? 0);
+    const cpRatio = Number(gex.call_put_ratio || data.call_put_ratio || 0);
+
+    const fmtDist = (level) => {
+      if (!(spot > 0 && level > 0)) return '';
+      const pct = ((level - spot) / spot) * 100;
+      const sign = pct > 0 ? '+' : '';
+      return `${sign}${pct.toFixed(1)}%`;
+    };
 
     const klSpot = this.container.querySelector('#klSpot');
+    const klNetGex = this.container.querySelector('#klNetGex');
+    const klRegimePill = this.container.querySelector('#klRegimePill');
     const klFlip = this.container.querySelector('#klFlip');
+    const klFlipDist = this.container.querySelector('#klFlipDist');
     const klCall = this.container.querySelector('#klCallWall');
+    const klCallDist = this.container.querySelector('#klCallDist');
     const klPut = this.container.querySelector('#klPutWall');
+    const klPutDist = this.container.querySelector('#klPutDist');
 
     if (klSpot) klSpot.textContent = spot > 0 ? `$${spot.toFixed(2)}` : '--';
+    if (klNetGex) {
+      klNetGex.textContent = netGex !== 0 ? this.formatDollarAmount(netGex) : '--';
+      klNetGex.className = `kl-val ${netGex > 0 ? 'val-call' : netGex < 0 ? 'val-put' : ''}`;
+    }
+    if (klRegimePill) {
+      const isPosGex = netGex > 0 || (spot > 0 && flip > 0 && spot >= flip && netGex === 0);
+      const hasRegime = netGex !== 0 || (spot > 0 && flip > 0);
+      klRegimePill.textContent = hasRegime ? (isPosGex ? '+GEX (Dampened)' : '-GEX (Volatile)') : '';
+      klRegimePill.className = `kl-sub ${hasRegime ? (isPosGex ? 'sub-bull' : 'sub-bear') : ''}`;
+    }
     if (klFlip) klFlip.textContent = flip > 0 ? `$${flip.toFixed(2)}` : '--';
+    if (klFlipDist) klFlipDist.textContent = fmtDist(flip);
     if (klCall) klCall.textContent = callWall > 0 ? `$${callWall.toFixed(2)}` : '--';
+    if (klCallDist) klCallDist.textContent = fmtDist(callWall);
     if (klPut) klPut.textContent = putWall > 0 ? `$${putWall.toFixed(2)}` : '--';
+    if (klPutDist) klPutDist.textContent = fmtDist(putWall);
+
+    // Data Provenance Badge
+    const provBadge = this.container.querySelector('#cockpitProvenanceBadge');
+    const sourceLabel = gex.data_source_label || (this.activeDataSource === 'ibkr' ? 'IBKR' : 'TradingEdge');
+    const rawTs = gex.as_of_timestamp || data.as_of_timestamp || '';
+    if (provBadge) {
+      let etStr = '';
+      if (rawTs) {
+        try {
+          const dt = new Date(rawTs);
+          if (!isNaN(dt.getTime())) {
+            etStr = new Intl.DateTimeFormat('en-US', {
+              timeZone: 'America/New_York',
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false
+            }).format(dt) + ' ET';
+          }
+        } catch (_) {}
+      }
+      provBadge.textContent = etStr ? `As-Of ${etStr} · ${sourceLabel}` : sourceLabel;
+      provBadge.style.display = 'inline-flex';
+    }
 
     // Mount QuantChart HTML5 Canvas or Honest Empty State
     const chartSlot = this.container.querySelector('#cockpitChartSlot');
