@@ -1,10 +1,33 @@
 import { fetchWithAuth } from '../state.js?v=30';
 
+export function formatMacroEtTimestamp(timestampStr) {
+  if (!timestampStr) return '';
+  try {
+    const dt = new Date(timestampStr);
+    if (isNaN(dt.getTime())) return '';
+    const datePart = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      month: 'short',
+      day: '2-digit'
+    }).format(dt);
+    const timePart = new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/New_York',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(dt);
+    return `${datePart}, ${timePart} ET`;
+  } catch {
+    return '';
+  }
+}
+
 export class MacroView {
   constructor() {
     this.container = null;
     this.currentEvents = [];
-    this.activeFilter = 'ALL'; // 'ALL' | 'USD' | 'EUR' | 'GBP' | 'JPY' | 'HIGH'
+    this.currencyFilter = 'USD'; // 'ALL' | 'USD' | 'EUR' | 'GBP' | 'JPY'
+    this.impactFilter = 'HIGH';  // 'ALL' | 'HIGH'
     this.isLoading = false;
     this.pollInterval = null;
   }
@@ -29,14 +52,19 @@ export class MacroView {
           </div>
         </div>
 
-        <!-- Filter Chips Bar -->
-        <div class="macro-filter-bar">
-          <button type="button" class="macro-filter-chip active" data-filter="ALL">All Currencies</button>
-          <button type="button" class="macro-filter-chip" data-filter="USD">🇺🇸 USD</button>
-          <button type="button" class="macro-filter-chip" data-filter="EUR">🇪🇺 EUR</button>
-          <button type="button" class="macro-filter-chip" data-filter="GBP">🇬🇧 GBP</button>
-          <button type="button" class="macro-filter-chip" data-filter="JPY">🇯🇵 JPY</button>
-          <button type="button" class="macro-filter-chip filter-high" data-filter="HIGH">🔥 High Impact</button>
+        <!-- Decoupled Currency & Impact Filter Bars -->
+        <div class="macro-filter-bar macro-dual-filters">
+          <div class="macro-filter-group" id="macroCurrencyFilters" role="group" aria-label="Currency Filter">
+            <button type="button" class="macro-filter-chip" data-currency="ALL">All</button>
+            <button type="button" class="macro-filter-chip active" data-currency="USD">🇺🇸 USD</button>
+            <button type="button" class="macro-filter-chip" data-currency="EUR">🇪🇺 EUR</button>
+            <button type="button" class="macro-filter-chip" data-currency="GBP">🇬🇧 GBP</button>
+            <button type="button" class="macro-filter-chip" data-currency="JPY">🇯🇵 JPY</button>
+          </div>
+          <div class="macro-filter-group" id="macroImpactFilters" role="group" aria-label="Impact Filter">
+            <button type="button" class="macro-filter-chip" data-impact="ALL">All Impact</button>
+            <button type="button" class="macro-filter-chip filter-high active" data-impact="HIGH">🔥 High Impact</button>
+          </div>
         </div>
 
         <!-- Event Cards Accordion Feed -->
@@ -57,12 +85,22 @@ export class MacroView {
       refreshBtn.addEventListener('click', () => this.loadEvents(true));
     }
 
-    const filterChips = this.container.querySelectorAll('.macro-filter-chip');
-    filterChips.forEach(chip => {
+    const currencyChips = this.container.querySelectorAll('#macroCurrencyFilters .macro-filter-chip');
+    currencyChips.forEach(chip => {
       chip.addEventListener('click', (e) => {
-        filterChips.forEach(c => c.classList.remove('active'));
+        currencyChips.forEach(c => c.classList.remove('active'));
         e.currentTarget.classList.add('active');
-        this.activeFilter = e.currentTarget.getAttribute('data-filter') || 'ALL';
+        this.currencyFilter = e.currentTarget.getAttribute('data-currency') || 'ALL';
+        this.renderEventCards();
+      });
+    });
+
+    const impactChips = this.container.querySelectorAll('#macroImpactFilters .macro-filter-chip');
+    impactChips.forEach(chip => {
+      chip.addEventListener('click', (e) => {
+        impactChips.forEach(c => c.classList.remove('active'));
+        e.currentTarget.classList.add('active');
+        this.impactFilter = e.currentTarget.getAttribute('data-impact') || 'ALL';
         this.renderEventCards();
       });
     });
@@ -110,11 +148,15 @@ export class MacroView {
   }
 
   getFilteredEvents() {
-    if (this.activeFilter === 'ALL') return this.currentEvents;
-    if (this.activeFilter === 'HIGH') {
-      return this.currentEvents.filter(e => (e.impact_tier || '').toLowerCase() === 'high');
-    }
-    return this.currentEvents.filter(e => (e.country || '').toUpperCase() === this.activeFilter);
+    return (this.currentEvents || []).filter(e => {
+      if (this.currencyFilter !== 'ALL' && (e.country || '').toUpperCase() !== this.currencyFilter) {
+        return false;
+      }
+      if (this.impactFilter === 'HIGH' && (e.impact_tier || '').toLowerCase() !== 'high') {
+        return false;
+      }
+      return true;
+    });
   }
 
   formatCountdown(timestampStr) {
@@ -159,7 +201,7 @@ export class MacroView {
     if (countTag) countTag.textContent = `${filtered.length} EVENTS`;
 
     if (filtered.length === 0) {
-      feed.innerHTML = `<div class="macro-empty-state">No events matching "${this.activeFilter}" filter.</div>`;
+      feed.innerHTML = `<div class="macro-empty-state">No events matching ${this.currencyFilter} · ${this.impactFilter} filter.</div>`;
       return;
     }
 
@@ -173,7 +215,7 @@ export class MacroView {
       const flag = this.getCountryFlag(ev.country);
       const countdown = this.formatCountdown(ev.event_timestamp);
       const isReleased = Boolean(ev.actual);
-      const tsFormatted = ev.event_timestamp ? new Date(ev.event_timestamp).toUTCString().replace(':00 GMT', ' UTC') : '';
+      const tsFormatted = formatMacroEtTimestamp(ev.event_timestamp);
 
       card.innerHTML = `
         <div class="macro-card-header">

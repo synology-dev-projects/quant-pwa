@@ -7,6 +7,7 @@ export class WatchlistView {
     this.selectedWatchlistId = null;
     this.isLoading = false;
     this.quotes = {};
+    this.quantSnapshots = {};
     this.pollInterval = null;
     this.visibilityHandler = null;
     this.availableTickers = [];
@@ -95,16 +96,31 @@ export class WatchlistView {
                 </th>
                 <th class="wth-col col-num sortable" data-sort="change" scope="col" tabindex="0">
                   <div class="th-content">
-                    <span>24H CHG</span>
+                    <span>1D CHG</span>
                     <span class="sort-glyph">⇅</span>
                   </div>
+                </th>
+                <th class="wth-col col-regime sortable" data-sort="regime" scope="col" tabindex="0">
+                  <div class="th-content">
+                    <span>REGIME</span>
+                    <span class="sort-glyph">⇅</span>
+                  </div>
+                </th>
+                <th class="wth-col col-num sortable" data-sort="cp_ratio" scope="col" tabindex="0">
+                  <div class="th-content">
+                    <span>C/P</span>
+                    <span class="sort-glyph">⇅</span>
+                  </div>
+                </th>
+                <th class="wth-col col-walls" scope="col">
+                  <div class="th-content"><span>WALLS (CW / PW)</span></div>
                 </th>
                 <th class="wth-col col-actions" scope="col"></th>
               </tr>
             </thead>
             <tbody class="watchlist-table-body">
               <tr>
-                <td colspan="4">
+                <td colspan="7">
                   <div class="watchlist-empty-state">
                     <div class="watchlist-empty-icon">⏳</div>
                     <div class="watchlist-empty-title">Loading Watchlist...</div>
@@ -315,6 +331,7 @@ export class WatchlistView {
           if (res && res.ok) {
             const data = await res.json();
             this.showToast(`✓ GEX/DEX Snapshot refreshed: ${data.rows_upserted || 0} rows committed for session ${data.snapshot_date || 'current'}.`);
+            this.loadQuantSnapshots();
           } else {
             const err = await res.json().catch(() => ({ detail: 'Snapshot sync failed' }));
             this.showToast(`⚠️ Sync failed: ${err.detail || 'Server error'}`);
@@ -390,6 +407,7 @@ export class WatchlistView {
       this.renderWatchlistSelect();
       this.renderTickers();
       this.startQuotePolling();
+      this.loadQuantSnapshots();
     } catch (err) {
       console.error('[Watchlist] Error loading watchlists:', err);
       if (err.message && (err.message.includes('401') || err.message.includes('SessionExpired'))) {
@@ -400,6 +418,26 @@ export class WatchlistView {
       }
     } finally {
       this.isLoading = false;
+    }
+  }
+
+  async loadQuantSnapshots() {
+    try {
+      const gatewayUrl = AppState.getGatewayUrl();
+      const res = await fetchWithAuth(`${gatewayUrl}/api/radar/unified-table`);
+      if (!res || !res.ok) return;
+      const data = await res.json();
+      const rows = Array.isArray(data?.rows) ? data.rows : [];
+      const nextMap = {};
+      for (const r of rows) {
+        if (r && r.ticker) {
+          nextMap[String(r.ticker).toUpperCase()] = r;
+        }
+      }
+      this.quantSnapshots = nextMap;
+      this.renderTickers();
+    } catch {
+      // Non-critical quant enrichment
     }
   }
 
@@ -547,7 +585,7 @@ export class WatchlistView {
       this.sortDirection = this.sortDirection === 'asc' ? 'desc' : 'asc';
     } else {
       this.sortColumn = col;
-      this.sortDirection = (col === 'price' || col === 'change') ? 'desc' : 'asc';
+      this.sortDirection = (col === 'price' || col === 'change' || col === 'cp_ratio' || col === 'regime') ? 'desc' : 'asc';
     }
     this.renderTickers();
   }
@@ -573,6 +611,20 @@ export class WatchlistView {
         const qB = this.quotes[b.ticker]?.change_pct;
         const valA = (typeof qA === 'number') ? qA : -Infinity;
         const valB = (typeof qB === 'number') ? qB : -Infinity;
+        return dir * (valA - valB);
+      }
+      if (this.sortColumn === 'regime') {
+        const gA = this.quantSnapshots[a.ticker]?.net_gex;
+        const gB = this.quantSnapshots[b.ticker]?.net_gex;
+        const valA = (typeof gA === 'number') ? gA : -Infinity;
+        const valB = (typeof gB === 'number') ? gB : -Infinity;
+        return dir * (valA - valB);
+      }
+      if (this.sortColumn === 'cp_ratio') {
+        const cA = parseFloat(this.quantSnapshots[a.ticker]?.call_put_ratio);
+        const cB = parseFloat(this.quantSnapshots[b.ticker]?.call_put_ratio);
+        const valA = !isNaN(cA) ? cA : -Infinity;
+        const valB = !isNaN(cB) ? cB : -Infinity;
         return dir * (valA - valB);
       }
       return 0;
@@ -626,6 +678,31 @@ export class WatchlistView {
         }
       }
 
+      const snap = this.quantSnapshots[t.ticker];
+      const spotNum = hasQuote ? q.price : Number(snap?.spot_price || 0);
+      const netGex = snap?.net_gex;
+      const zf = Number(snap?.zero_flip || 0);
+      let regimeHtml = '<span class="wl-regime-pill neutral">--</span>';
+      if (typeof netGex === 'number' && !isNaN(netGex) && netGex !== 0) {
+        regimeHtml = netGex > 0
+          ? '<span class="wl-regime-pill pos">+GEX</span>'
+          : '<span class="wl-regime-pill neg">-GEX</span>';
+      } else if (spotNum > 0 && zf > 0) {
+        regimeHtml = spotNum >= zf
+          ? '<span class="wl-regime-pill pos">+GEX</span>'
+          : '<span class="wl-regime-pill neg">-GEX</span>';
+      }
+
+      const cpStr = (snap?.call_put_ratio && snap.call_put_ratio !== 'N/A') ? snap.call_put_ratio : '--';
+      const cw = Number(snap?.call_wall || 0);
+      const pw = Number(snap?.put_wall || 0);
+      let wallsHtml = '<span class="wl-walls-na">--</span>';
+      if (spotNum > 0 && (cw > 0 || pw > 0)) {
+        const cwDist = cw > 0 ? `+${(((cw - spotNum) / spotNum) * 100).toFixed(1)}%` : '--';
+        const pwDist = pw > 0 ? `${(((pw - spotNum) / spotNum) * 100).toFixed(1)}%` : '--';
+        wallsHtml = `<span class="wl-walls-cell" title="Call Wall $${cw.toFixed(0)} / Put Wall $${pw.toFixed(0)}"><em class="cw">${cwDist}</em> / <em class="pw">${pwDist}</em></span>`;
+      }
+
       return `
         <tr class="watchlist-table-row" data-ticker="${t.ticker}" title="Open ${t.ticker} in Cockpit">
           <td class="col-ticker">
@@ -639,6 +716,9 @@ export class WatchlistView {
           <td class="col-num">
             <span class="watchlist-change-badge ${changeClass}" id="changeBadge_${t.ticker}">${displayChange}</span>
           </td>
+          <td class="col-regime">${regimeHtml}</td>
+          <td class="col-num"><span class="wl-cp-val">${cpStr}</span></td>
+          <td class="col-walls">${wallsHtml}</td>
           <td class="col-actions">
             <button type="button" class="watchlist-remove-btn" data-ticker="${t.ticker}" title="Remove ${t.ticker}" aria-label="Remove ${t.ticker}">
               &times;
@@ -666,8 +746,25 @@ export class WatchlistView {
             </th>
             <th class="wth-col col-num sortable ${this.sortColumn === 'change' ? 'active sort-' + this.sortDirection : ''}" data-sort="change" scope="col" tabindex="0" role="columnheader" aria-sort="${this.getAriaSort('change')}">
               <div class="th-content">
-                <span>24H CHG</span>
+                <span>1D CHG</span>
                 <span class="sort-glyph">${this.getSortGlyph('change')}</span>
+              </div>
+            </th>
+            <th class="wth-col col-regime sortable ${this.sortColumn === 'regime' ? 'active sort-' + this.sortDirection : ''}" data-sort="regime" scope="col" tabindex="0" role="columnheader" aria-sort="${this.getAriaSort('regime')}">
+              <div class="th-content">
+                <span>REGIME</span>
+                <span class="sort-glyph">${this.getSortGlyph('regime')}</span>
+              </div>
+            </th>
+            <th class="wth-col col-num sortable ${this.sortColumn === 'cp_ratio' ? 'active sort-' + this.sortDirection : ''}" data-sort="cp_ratio" scope="col" tabindex="0" role="columnheader" aria-sort="${this.getAriaSort('cp_ratio')}">
+              <div class="th-content">
+                <span>C/P</span>
+                <span class="sort-glyph">${this.getSortGlyph('cp_ratio')}</span>
+              </div>
+            </th>
+            <th class="wth-col col-walls" scope="col" role="columnheader">
+              <div class="th-content">
+                <span>WALLS</span>
               </div>
             </th>
             <th class="wth-col col-actions" scope="col" role="columnheader"></th>

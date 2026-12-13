@@ -1,4 +1,4 @@
-import { QuantChart } from '../components/quant_chart.js?v=30';
+import { QuantChart, getDteDays } from '../components/quant_chart.js?v=30';
 import { renderMarkdown, initInteractiveTables } from '../components/message_renderer.js?v=30';
 import { AppState, fetchWithAuth } from '../state.js?v=30';
 
@@ -11,6 +11,7 @@ export class CockpitView {
     this.currentTicker = null;
     this.cockpitData = null;
     this.activeFilter = 'all'; // 'all' | 'whales' | 'calls' | 'puts' | 'unusual'
+    this.activeHurdle = 0; // 0 | 250000 | 500000 | 1000000
     this.chartMode = (typeof localStorage !== 'undefined' && localStorage.getItem('quant_cockpit_chart_mode')) || 'both'; // 'both' | 'gex' | 'dex'
     this.activeDataSource = (typeof localStorage !== 'undefined' && localStorage.getItem('quant_cockpit_source_mode')) || 'tradingedge'; // 'tradingedge' | 'ibkr'
     this.activeAbortController = null;
@@ -160,14 +161,25 @@ export class CockpitView {
                 <h2 class="panel-title">30-Day Options Flow</h2>
                 <span class="flow-count-badge" id="flowCountBadge">0 PRINTS</span>
               </div>
-              <!-- Quick Filter Chips -->
-              <div class="flow-filter-chips" id="flowFilterChips">
-                <button type="button" class="flow-chip active" data-filter="all">All</button>
-                <button type="button" class="flow-chip" data-filter="calls">Calls</button>
-                <button type="button" class="flow-chip" data-filter="puts">Puts</button>
-                <button type="button" class="flow-chip" data-filter="unusual">Unusual OI ⚠️</button>
+              <!-- Quick Filter Chips & Hurdles -->
+              <div class="flow-controls-stack">
+                <div class="flow-filter-chips" id="flowFilterChips">
+                  <button type="button" class="flow-chip active" data-filter="all">All</button>
+                  <button type="button" class="flow-chip" data-filter="calls">Calls</button>
+                  <button type="button" class="flow-chip" data-filter="puts">Puts</button>
+                  <button type="button" class="flow-chip" data-filter="unusual">Unusual OI ⚠️</button>
+                </div>
+                <div class="flow-hurdle-chips" id="flowHurdleChips">
+                  <button type="button" class="flow-chip active" data-hurdle="0">All $</button>
+                  <button type="button" class="flow-chip" data-hurdle="250000">$250K+</button>
+                  <button type="button" class="flow-chip" data-hurdle="500000">$500K+</button>
+                  <button type="button" class="flow-chip" data-hurdle="1000000">$1M+</button>
+                </div>
               </div>
             </div>
+
+            <!-- Net Bullish vs. Bearish Flow Summary Bar -->
+            <div class="cockpit-flow-summary" id="cockpitFlowSummaryBar" style="display:none;"></div>
 
             <!-- Bloomberg Table Container -->
             <div class="cockpit-flow-table-container" id="cockpitFlowTableContainer">
@@ -330,6 +342,14 @@ export class CockpitView {
         return;
       }
 
+      // Flow Hurdle Chips
+      const hurdleChip = e.target.closest ? e.target.closest('#flowHurdleChips .flow-chip') : null;
+      if (hurdleChip && this.container.contains(hurdleChip)) {
+        const hurdle = Number(hurdleChip.dataset.hurdle || 0);
+        this.setFlowHurdle(hurdle);
+        return;
+      }
+
       // Notable Flow Row Click
       const notableRow = e.target.closest ? e.target.closest('.notable-flow-row[data-ticker]') : null;
       if (notableRow && this.container.contains(notableRow) && notableRow.dataset.ticker) {
@@ -389,6 +409,15 @@ export class CockpitView {
       c.classList.toggle('active', c.dataset.filter === filter);
     });
 
+    this.renderFlowTable();
+  }
+
+  setFlowHurdle(hurdle) {
+    this.activeHurdle = Number(hurdle) || 0;
+    const chips = this.container?.querySelectorAll('#flowHurdleChips .flow-chip') || [];
+    chips.forEach(c => {
+      c.classList.toggle('active', Number(c.dataset.hurdle || 0) === this.activeHurdle);
+    });
     this.renderFlowTable();
   }
 
@@ -828,10 +857,12 @@ export class CockpitView {
     const countBadge = this.container?.querySelector('#flowCountBadge');
     if (!flowContainer) return;
 
-    const filtered = this.filterFlowPrints(this.allFlowPrints, this.activeFilter);
+    const filtered = this.filterFlowPrints(this.allFlowPrints, this.activeFilter, this.activeHurdle);
     if (countBadge) {
       countBadge.textContent = `${filtered.length} PRINTS`;
     }
+
+    this.renderFlowSummaryBar(filtered);
 
     if (filtered.length === 0) {
       flowContainer.innerHTML = `
@@ -849,7 +880,54 @@ export class CockpitView {
     initInteractiveTables(flowContainer);
   }
 
-  filterFlowPrints(prints, filter) {
+  computeFlowSummary(prints) {
+    let bullPrem = 0;
+    let bearPrem = 0;
+    for (const p of prints || []) {
+      const oType = String(p.ORDER_ACTION || p.ORDER_TYPE || p.order_type || p.type || '').replace(/_/g, ' ').toUpperCase();
+      const rawPrem = p.PREMIUM !== undefined ? p.PREMIUM : (p.premium !== undefined ? p.premium : 0);
+      const prem = typeof rawPrem === 'number' ? rawPrem : parseFloat(String(rawPrem || '0').replace(/[^0-9\.-]/g, ''));
+      if (isNaN(prem) || prem <= 0) continue;
+      if (oType.includes('BUY CALL') || oType.includes('SELL PUT')) {
+        bullPrem += prem;
+      } else if (oType.includes('BUY PUT') || oType.includes('SELL CALL')) {
+        bearPrem += prem;
+      } else if (oType.includes('CALL')) {
+        bullPrem += prem;
+      } else if (oType.includes('PUT')) {
+        bearPrem += prem;
+      }
+    }
+    const total = bullPrem + bearPrem;
+    const netPrem = bullPrem - bearPrem;
+    const bullPct = total > 0 ? (bullPrem / total) * 100 : 50;
+    return { bullPrem, bearPrem, netPrem, bullPct, total };
+  }
+
+  renderFlowSummaryBar(prints) {
+    const bar = this.container?.querySelector('#cockpitFlowSummaryBar');
+    if (!bar) return;
+    if (!prints || prints.length === 0) {
+      bar.style.display = 'none';
+      return;
+    }
+    const { bullPrem, bearPrem, netPrem, bullPct } = this.computeFlowSummary(prints);
+    const netSign = netPrem > 0 ? '+' : '';
+    const netCls = netPrem > 0 ? 'bull' : netPrem < 0 ? 'bear' : 'flat';
+    bar.style.display = 'block';
+    bar.innerHTML = `
+      <div class="flow-sum-metrics">
+        <span class="sum-bull">BULL: <strong>${this.formatDollarAmount(bullPrem)}</strong></span>
+        <span class="sum-net ${netCls}">NET: <strong>${netSign}${this.formatDollarAmount(netPrem)}</strong></span>
+        <span class="sum-bear">BEAR: <strong>${this.formatDollarAmount(bearPrem)}</strong></span>
+      </div>
+      <div class="flow-sum-track">
+        <div class="flow-sum-bull-fill" style="width:${bullPct.toFixed(1)}%"></div>
+      </div>
+    `;
+  }
+
+  filterFlowPrints(prints, filter, minPremium = this.activeHurdle) {
     if (!prints || prints.length === 0) return [];
 
     // Always filter out invalid zero or negative strike prints (e.g. phantom aggregate footer rows)
@@ -860,35 +938,32 @@ export class CockpitView {
       return !isNaN(numStrike) && numStrike > 0;
     });
 
-    if (filter === 'all') return validPrints;
-
+    const hurdle = Number(minPremium || 0);
     return validPrints.filter(p => {
       const oType = String(p.ORDER_ACTION || p.ORDER_TYPE || p.order_type || p.type || '').toUpperCase();
       const rawPrem = p.PREMIUM !== undefined ? p.PREMIUM : (p.premium !== undefined ? p.premium : 0);
       const prem = typeof rawPrem === 'number' ? rawPrem : parseFloat(String(rawPrem || '0').replace(/[^0-9\.]/g, ''));
+      if (hurdle > 0 && (isNaN(prem) || prem < hurdle)) return false;
+
+      if (filter === 'all') return true;
       const rawOi = p.OPEN_INTEREST !== undefined ? p.OPEN_INTEREST : (p.open_interest !== undefined ? p.open_interest : (p.oi || ''));
       const isUnusual = Boolean(p.IS_UNUSUAL_OI || p.is_unusual_oi || String(rawOi).includes('⚠️'));
 
-      if (filter === 'calls') {
-        return oType.includes('CALL');
-      }
-      if (filter === 'puts') {
-        return oType.includes('PUT');
-      }
-      if (filter === 'unusual') {
-        return isUnusual;
-      }
+      if (filter === 'calls') return oType.includes('CALL');
+      if (filter === 'puts') return oType.includes('PUT');
+      if (filter === 'unusual') return isUnusual;
       return true;
     });
   }
 
   buildFlowTableMarkdown(prints) {
-    const headers = ['DATE', 'EXP', 'SYMBOL', 'TYPE', 'STRIKE', 'SPOT', '%OTM', 'PREMIUM', 'SIZE', 'OI'];
+    const headers = ['DATE', 'EXP', 'DTE', 'TYPE', 'STRIKE', 'SPOT', '%OTM', 'PREMIUM', 'SIZE', 'OI', 'VOL/OI'];
     const rows = prints.map(p => {
       const rawDate = p.TRADE_DATE || p.trade_date || p.DATE || p.date || '';
       const date = rawDate ? String(rawDate).slice(0, 10) : '-';
       const exp = p.EXPIRATION_DATE || p.EXPIRATION || p.expiration || p.exp || '2026-09-18';
-      const sym = p.SYMBOL || p.symbol || p.ticker || this.currentTicker || 'QUANT';
+      const dteNum = getDteDays(String(exp));
+      const dte = dteNum !== null ? `${Math.max(0, dteNum)}D` : '-';
       const type = String(p.ORDER_ACTION || p.ORDER_TYPE || p.order_type || p.type || 'BUY CALL').replace(/_/g, ' ').toUpperCase();
       
       const rawStrike = p.STRIKE_PRICE !== undefined ? p.STRIKE_PRICE : (p.STRIKE !== undefined ? p.STRIKE : (p.strike_price !== undefined ? p.strike_price : (p.strike || 0)));
@@ -909,14 +984,19 @@ export class CockpitView {
       const prem = typeof rawPrem === 'number' ? this.formatDollarAmount(rawPrem) : String(rawPrem);
 
       const rawSize = p.VOLUME !== undefined ? p.VOLUME : (p.SIZE !== undefined ? p.SIZE : (p.size !== undefined ? p.size : (p.volume || 1000)));
+      const numSize = typeof rawSize === 'number' ? rawSize : parseFloat(String(rawSize).replace(/[^0-9\.]/g, ''));
       const size = typeof rawSize === 'number' ? rawSize.toLocaleString() : String(rawSize);
 
       const rawOi = p.OPEN_INTEREST !== undefined ? p.OPEN_INTEREST : (p.open_interest !== undefined ? p.open_interest : (p.oi || 5000));
-      const oiNum = typeof rawOi === 'number' ? rawOi.toLocaleString() : String(rawOi);
+      const oiCleanStr = String(rawOi).replace('⚠️', '').trim();
+      const numOi = typeof rawOi === 'number' ? rawOi : parseFloat(oiCleanStr.replace(/[^0-9\.]/g, ''));
+      const oiNum = typeof rawOi === 'number' ? rawOi.toLocaleString() : oiCleanStr;
       const unusualTag = (p.IS_UNUSUAL_OI || p.is_unusual_oi || String(rawOi).includes('⚠️')) ? ' ⚠️' : '';
-      const oi = `${oiNum.replace('⚠️', '').trim()}${unusualTag}`;
+      const oi = `${oiNum}${unusualTag}`;
 
-      return `| ${date} | ${exp} | ${sym} | ${type} | ${strike} | ${spot} | ${otm} | ${prem} | ${size} | ${oi} |`;
+      const volOi = (!isNaN(numSize) && !isNaN(numOi) && numOi > 0) ? `${(numSize / numOi).toFixed(2)}x` : '-';
+
+      return `| ${date} | ${exp} | ${dte} | ${type} | ${strike} | ${spot} | ${otm} | ${prem} | ${size} | ${oi} | ${volOi} |`;
     });
 
     const headerLine = `| ${headers.join(' | ')} |`;

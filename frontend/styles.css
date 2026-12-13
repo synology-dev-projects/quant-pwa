@@ -4128,3 +4128,62 @@ th.sort-desc .sort-icon::after {
   width: 5px;
   height: 8px;
 }
+
+
+/* === Tier 2 Cockpit Flow Summary, Hurdles & Macro Dual Filters === */
+.flow-controls-stack {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.flow-hurdle-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cockpit-flow-summary {
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.flow-sum-metrics {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  flex-wrap: wrap;
+}
+.flow-sum-metrics .sum-bull { color: #10b981; }
+.flow-sum-metrics .sum-bear { color: #f43f5e; }
+.flow-sum-metrics .sum-net.bull { color: #10b981; }
+.flow-sum-metrics .sum-net.bear { color: #f43f5e; }
+.flow-sum-metrics .sum-net.flat { color: #94a3b8; }
+.flow-sum-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(244, 63, 94, 0.65);
+  overflow: hidden;
+}
+.flow-sum-bull-fill {
+  height: 100%;
+  background: #10b981;
+  transition: width 0.25s ease;
+}
+.macro-dual-filters {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+.macro-filter-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
