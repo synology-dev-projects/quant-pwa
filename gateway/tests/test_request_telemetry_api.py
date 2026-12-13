@@ -121,3 +121,43 @@ def test_ibkr_gateway_path_records_telemetry(auth_header):
     assert req["stages"]["ibkr_connect"] == 12.5
     assert req["stages"]["ibkr_stream_poll"] == 250.0
     assert req["metadata"]["chunks_total"] == 4
+
+
+def test_rth_swr_returns_cached_chain_and_triggers_single_bg_refresh():
+    import pandas as pd
+
+    fake_dist = StrikeDistributionResponse(
+        ticker="NVDA",
+        spot_price=140.0,
+        call_wall=145.0,
+        put_wall=135.0,
+        zero_gex_level=140.0,
+        gamma_centroid=140.0,
+        call_put_ratio=1.2,
+        gamma_regime="Positive",
+        net_gex=90.0,
+        net_dex=45.0,
+        expirations=["2026-12-18"],
+        strikes=[],
+        updated_at="2026-12-12T00:00:00+00:00",
+        is_fallback=False,
+    )
+    stale_df = pd.DataFrame([{"expiration": "20261218", "strike": 140.0, "option_type": "C", "open_interest": 500.0, "iv": 0.45, "spot_close": 140.0, "conid": 9001}])
+    stale_df.attrs["captured_age_sec"] = 3600.0
+
+    with (
+        patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
+        patch.object(service, "_is_rth_options_open", return_value=True),
+        patch.object(service, "_load_ibkr_chain_cache", return_value=(stale_df, 140.0)),
+        patch.object(service, "_resolve_overnight_spot", return_value=141.0),
+        patch.object(service, "_build_bsm_strike_distribution", return_value=fake_dist),
+        patch.object(service, "_trigger_ibkr_bg_refresh", return_value=True) as mock_bg,
+    ):
+        res = service.get_ibkr_strike_distribution("NVDA", max_dte=60, strike_range=25, force_refresh=False)
+        assert res.ticker == "NVDA"
+        assert mock_bg.call_count == 1
+
+    store = get_telemetry_store()
+    recent = store.list_recent("ibkr_gexdex", limit=1)
+    assert recent[0]["source"] == "db_cache_swr"
+    assert recent[0]["metadata"]["swr_bg_refresh"] is True

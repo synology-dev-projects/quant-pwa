@@ -884,9 +884,11 @@ def _ensure_ibkr_chain_cache_table(engine: Any) -> None:
         open_interest DOUBLE PRECISION NOT NULL DEFAULT 0,
         iv DOUBLE PRECISION NOT NULL DEFAULT 0.20,
         spot_close DOUBLE PRECISION NOT NULL DEFAULT 0,
+        conid BIGINT,
         captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         PRIMARY KEY (ticker, expiration, strike, option_type)
     );
+    ALTER TABLE ibkr_option_chain_cache ADD COLUMN IF NOT EXISTS conid BIGINT;
     """
     with engine.begin() as conn:
         conn.execute(sa.text(ddl))
@@ -910,6 +912,7 @@ def _save_ibkr_chain_cache(symbol: str, contracts: List[Any], spot_close: float)
                 "open_interest": float(getattr(c, "open_interest", 0.0) or 0.0),
                 "iv": float(getattr(c, "implied_vol", None) or 0.20),
                 "spot_close": float(spot_close or 0.0),
+                "conid": int(getattr(c, "con_id", 0) or 0) or None,
             }
             for c in contracts
             if float(getattr(c, "strike", 0.0) or 0.0) > 0.0
@@ -919,14 +922,15 @@ def _save_ibkr_chain_cache(symbol: str, contracts: List[Any], spot_close: float)
         upsert_sql = sa.text(
             """
             INSERT INTO ibkr_option_chain_cache
-                (ticker, expiration, strike, option_type, open_interest, iv, spot_close, captured_at)
+                (ticker, expiration, strike, option_type, open_interest, iv, spot_close, conid, captured_at)
             VALUES
-                (:ticker, :expiration, :strike, :option_type, :open_interest, :iv, :spot_close, NOW())
+                (:ticker, :expiration, :strike, :option_type, :open_interest, :iv, :spot_close, :conid, NOW())
             ON CONFLICT (ticker, expiration, strike, option_type)
             DO UPDATE SET
                 open_interest = EXCLUDED.open_interest,
                 iv = EXCLUDED.iv,
                 spot_close = EXCLUDED.spot_close,
+                conid = COALESCE(EXCLUDED.conid, ibkr_option_chain_cache.conid),
                 captured_at = NOW()
             """
         )
@@ -945,7 +949,7 @@ def _load_ibkr_chain_cache(symbol: str) -> tuple[Optional[pd.DataFrame], float]:
         today_str = datetime.now(NY_TZ).strftime("%Y%m%d")
         query = sa.text(
             """
-            SELECT expiration, strike, option_type, open_interest, iv, spot_close
+            SELECT expiration, strike, option_type, open_interest, iv, spot_close, conid, captured_at
             FROM ibkr_option_chain_cache
             WHERE ticker = :ticker AND expiration >= :today_str
             """
@@ -954,6 +958,14 @@ def _load_ibkr_chain_cache(symbol: str) -> tuple[Optional[pd.DataFrame], float]:
             df = pd.read_sql(query, conn, params={"ticker": symbol, "today_str": today_str})
         if df.empty:
             return None, 0.0
+        if "captured_at" in df.columns:
+            try:
+                cap_ts = pd.to_datetime(df["captured_at"], utc=True, errors="coerce").dropna()
+                if not cap_ts.empty:
+                    newest = cap_ts.max().to_pydatetime()
+                    df.attrs["captured_age_sec"] = max(0.0, (datetime.now(timezone.utc) - newest).total_seconds())
+            except Exception:
+                pass
         spot_vals = pd.to_numeric(df["spot_close"], errors="coerce").dropna()
         spot_close = float(spot_vals.iloc[0]) if not spot_vals.empty and float(spot_vals.iloc[0]) > 0.0 else 0.0
         return df, spot_close
@@ -1203,6 +1215,21 @@ def _fetch_ibkr_gateway_strike_distribution(
             return None, f"IBKR Gateway connect failed ({host}:{port}): {last_err}"
 
         spot_override = _resolve_overnight_spot(symbol, spot_hint, 0.0) or None
+        try:
+            from common_lib.extractors.ibkr_gexdex import seed_conid_cache
+            cached_df, _ = _load_ibkr_chain_cache(symbol)
+            if cached_df is not None and not cached_df.empty and "conid" in cached_df.columns:
+                seed_entries = {}
+                for row in cached_df[["expiration", "strike", "option_type", "conid"]].itertuples(index=False):
+                    if row.conid is not None and not pd.isna(row.conid) and int(row.conid) > 0:
+                        seed_entries[(str(row.expiration), float(row.strike), str(row.option_type))] = int(row.conid)
+                if seed_entries:
+                    seeded = seed_conid_cache(symbol, seed_entries)
+                    if telemetry is not None:
+                        telemetry.set_meta("conid_db_seeded", seeded)
+        except Exception as seed_err:
+            logger.debug(f"Could not seed conId cache for {symbol}: {seed_err}")
+
         payload, contracts = fetch_gex_dex_payload(
             ib=ib,
             symbol=symbol,
@@ -1250,6 +1277,37 @@ def _is_rth_options_open() -> bool:
         return False
 
 
+_IBKR_BG_REFRESH_LOCK = threading.Lock()
+_IBKR_BG_REFRESH_IN_FLIGHT: set[str] = set()
+
+
+def _trigger_ibkr_bg_refresh(symbol: str, max_dte: int, strike_range: int, spot_hint: Optional[float]) -> bool:
+    """Spawns a deduplicated background thread to refresh IBKR cache without blocking the caller."""
+    with _IBKR_BG_REFRESH_LOCK:
+        if symbol in _IBKR_BG_REFRESH_IN_FLIGHT:
+            return False
+        _IBKR_BG_REFRESH_IN_FLIGHT.add(symbol)
+
+    def _runner() -> None:
+        try:
+            get_ibkr_strike_distribution(
+                ticker=symbol,
+                max_dte=max_dte,
+                strike_range=strike_range,
+                force_refresh=True,
+                spot_hint=spot_hint,
+            )
+        except Exception as bg_err:
+            logger.debug(f"Background IBKR refresh failed for {symbol}: {bg_err}")
+        finally:
+            with _IBKR_BG_REFRESH_LOCK:
+                _IBKR_BG_REFRESH_IN_FLIGHT.discard(symbol)
+
+    th = threading.Thread(target=_runner, name=f"ibkr-swr-{symbol}", daemon=True)
+    th.start()
+    return True
+
+
 def _try_db_cache_dynamic_bsm(
     symbol: str,
     strike_range: int,
@@ -1264,9 +1322,10 @@ def _try_db_cache_dynamic_bsm(
     if spot_live <= 0.0:
         return None
     try:
-        return _build_bsm_strike_distribution(
+        dist = _build_bsm_strike_distribution(
             symbol, cached_df, spot_live, spot_close or spot_live, strike_range, now_iso, is_fallback=False
         )
+        return dist
     except Exception as cache_bsm_err:
         logger.warning(f"After-hours Dynamic BSM failed for {symbol}: {cache_bsm_err}")
         return None
@@ -1383,12 +1442,37 @@ def get_ibkr_strike_distribution(
             )
 
         # 1b. Off-Hours / Weekend DB-First Priority (<50ms, preserves clean RTH modelGreeks IV)
-        if not _is_rth_options_open() and not force_refresh:
+        is_rth = _is_rth_options_open()
+        if not is_rth and not force_refresh:
             with _stage("db_cache_offhours"):
                 db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint)
             if db_dist is not None:
                 _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
                 tel_source = "db_cache"
+                return db_dist
+
+        # 1c. RTH Stale-While-Revalidate (SWR): serve DB cache immediately (<50ms) and refresh async if stale
+        if is_rth and not force_refresh:
+            with _stage("db_cache_swr"):
+                cached_df, spot_close = _load_ibkr_chain_cache(symbol)
+                db_dist = None
+                if cached_df is not None and not cached_df.empty:
+                    spot_live = _resolve_overnight_spot(symbol, spot_hint, spot_close)
+                    if spot_live > 0.0:
+                        try:
+                            db_dist = _build_bsm_strike_distribution(
+                                symbol, cached_df, spot_live, spot_close or spot_live, strike_range, now_iso, is_fallback=False
+                            )
+                        except Exception as swr_err:
+                            logger.warning(f"RTH SWR Dynamic BSM failed for {symbol}: {swr_err}")
+            if db_dist is not None:
+                _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
+                age_sec = float(cached_df.attrs.get("captured_age_sec", CACHE_TTL_SECONDS + 1.0))
+                if age_sec >= CACHE_TTL_SECONDS:
+                    bg_started = _trigger_ibkr_bg_refresh(symbol, max_dte, strike_range, spot_hint)
+                    if telemetry is not None:
+                        telemetry.set_meta("swr_bg_refresh", bg_started)
+                tel_source = "db_cache_swr"
                 return db_dist
 
         # 2. Live / Frozen IBKR Gateway Socket Extraction (0 - max_dte)
