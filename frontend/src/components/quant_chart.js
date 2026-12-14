@@ -52,23 +52,12 @@ export function getDteDays(expStr, refDate = new Date()) {
   return Math.round((expMs - todayMs) / 86400000);
 }
 
-export function isMonthlyOpex(expStr) {
-  if (!expStr || typeof expStr !== 'string') return false;
-  const clean = expStr.trim().slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return false;
-  const d = new Date(`${clean}T12:00:00Z`);
-  if (isNaN(d.getTime())) return false;
-  const day = d.getUTCDate();
-  return d.getUTCDay() === 5 && day >= 15 && day <= 21;
-}
-
 export class QuantChart {
   constructor(container, data, options = {}) {
     this.container = container;
     this.data = data;
     this.options = options;
     this.mode = options.mode || 'both'; // 'both' | 'gex' | 'dex'
-    this.dteFilter = options.dteFilter || 'all'; // 'all' | '0dte' | 'weekly' | 'opex'
     this.mutedExpirations = new Set();
     this.canvas = null;
     this.ctx = null;
@@ -137,12 +126,6 @@ export class QuantChart {
           <span class="chart-cp-pill" title="Dollar Delta Call/Put Ratio (DEX)">C/P DEX: <strong>${cpDisplay}</strong></span>
         </div>
         <div class="chart-header-actions">
-          <div class="chart-dte-filter" role="group" aria-label="Filter Expirations">
-            <button type="button" class="dte-btn ${this.dteFilter === 'all' ? 'active' : ''}" data-dte="all">All</button>
-            <button type="button" class="dte-btn ${this.dteFilter === '0dte' ? 'active' : ''}" data-dte="0dte">0DTE</button>
-            <button type="button" class="dte-btn ${this.dteFilter === 'weekly' ? 'active' : ''}" data-dte="weekly">Weekly</button>
-            <button type="button" class="dte-btn ${this.dteFilter === 'opex' ? 'active' : ''}" data-dte="opex">OPEX</button>
-          </div>
           <button class="expand-btn" title="Expand Fullscreen">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <polyline points="15 3 21 3 21 9"></polyline>
@@ -229,24 +212,7 @@ export class QuantChart {
 
   getActiveExpirations() {
     const allExps = this.getAllExpirations();
-    return allExps.filter((exp) => {
-      if (this.mutedExpirations.has(exp)) return false;
-      if (this.dteFilter === 'all') return true;
-      const dte = getDteDays(exp);
-      if (this.dteFilter === '0dte') return dte !== null && dte <= 0;
-      if (this.dteFilter === 'weekly') return dte !== null && dte >= 0 && dte <= 7;
-      if (this.dteFilter === 'opex') return isMonthlyOpex(exp);
-      return true;
-    });
-  }
-
-  setDteFilter(filter) {
-    if (!filter || this.dteFilter === filter) return;
-    this.dteFilter = filter;
-    const btns = this.wrapper?.querySelectorAll('.dte-btn') || [];
-    btns.forEach((b) => b.classList.toggle('active', b.dataset.dte === filter));
-    this.syncLegendVisuals();
-    requestAnimationFrame(() => this.draw());
+    return allExps.filter((exp) => !this.mutedExpirations.has(exp));
   }
 
   toggleExpiration(exp) {
@@ -318,12 +284,6 @@ export class QuantChart {
       expandBtn.addEventListener('click', this._onExpandClick);
     }
 
-    this.wrapper?.querySelectorAll('.dte-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.setDteFilter(btn.dataset.dte);
-      });
-    });
-
     this.wrapper?.querySelectorAll('.legend-toggle-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.toggleExpiration(btn.dataset.exp);
@@ -358,7 +318,7 @@ export class QuantChart {
     if (window.quantLightbox) {
       const modalContent = document.createElement('div');
       modalContent.className = 'modal-chart-wrapper';
-      new QuantChart(modalContent, this.data, { mode: this.mode, dteFilter: this.dteFilter });
+      new QuantChart(modalContent, this.data, { mode: this.mode });
       window.quantLightbox.openCustom(modalContent);
     }
   }

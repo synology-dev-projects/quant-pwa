@@ -10,11 +10,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  BANNER_TICKERS,
   getMarketSessionStatus,
   formatMacroCountdown,
   findNextHighImpactEvent
 } from '../src/components/market_status_bar.js';
-import { getDteDays, isMonthlyOpex } from '../src/components/quant_chart.js';
+import { getDteDays } from '../src/components/quant_chart.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -58,13 +59,12 @@ const srcRoot = path.resolve(__dirname, '../src');
   assert.equal(formatMacroCountdown(next.event_timestamp, nowMs), 'in 2h 15m');
 }
 
-// 3. QuantChart DTE & Monthly OPEX classification
+// 3. Banner Tickers & QuantChart DTE helper
 {
+  assert.deepEqual(BANNER_TICKERS, ['SPX', 'QQQ', 'VIX', 'BTC']);
   const ref = new Date('2026-12-14T15:00:00Z'); // Monday Dec 14, 2026 (10:00 ET)
   assert.equal(getDteDays('2026-12-14', ref), 0);
   assert.equal(getDteDays('2026-12-18', ref), 4);
-  assert.equal(isMonthlyOpex('2026-12-18'), true);  // 3rd Friday of Dec 2026
-  assert.equal(isMonthlyOpex('2026-12-11'), false); // 2nd Friday
 }
 
 // 4. Cut & Upgrade invariants across views
@@ -79,7 +79,7 @@ const srcRoot = path.resolve(__dirname, '../src');
   assert.equal(chartSrc.includes('macro-box summary-box'), false, 'Duplicate QuantChart macro boxes must be removed');
   assert.ok(chartSrc.includes('CALL_PALETTE'));
   assert.ok(chartSrc.includes('PUT_PALETTE'));
-  assert.ok(chartSrc.includes('dte-btn'));
+  assert.equal(chartSrc.includes('chart-dte-filter'), false, 'DTE filter buttons must be removed');
 
   const radarSrc = fs.readFileSync(path.join(srcRoot, 'tabs/radar_view.js'), 'utf8');
   assert.equal(radarSrc.includes('radar-ribbon-hint'), false, 'Permanent radar hint banner must be removed');

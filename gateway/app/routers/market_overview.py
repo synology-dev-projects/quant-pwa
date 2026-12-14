@@ -25,6 +25,7 @@ _SYMBOL_MAP: Dict[str, str] = {
     "VIX": "^VIX",
     "DJI": "^DJI",
     "RUT": "^RUT",
+    "BTC": "BTC-USD",
 }
 
 _MARKET_CANDLES_CACHE: Dict[str, Tuple[float, "TickerCandlesResult"]] = {}

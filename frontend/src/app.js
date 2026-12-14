@@ -9,7 +9,7 @@ import { Lightbox } from './components/lightbox.js?v=30';
 import { LockScreen } from './components/lock_screen.js?v=30';
 import { SettingsModal } from './components/settings_modal.js?v=38';
 import { DiagnosticsModal } from './components/diagnostics_modal.js?v=30';
-import { MarketStatusBar } from './components/market_status_bar.js?v=37';
+import { MarketStatusBar } from './components/market_status_bar.js?v=39';
 
 class App {
   constructor() {
@@ -169,7 +169,7 @@ class App {
     // 4. Confluence Radar Tab
     this.tabManager.registerTab({
       id: 'radar',
-      title: 'Confluence Radar',
+      title: 'Radar',
       iconSvg: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"></circle><path d="M12 2a10 10 0 0 1 10 10"></path><path d="M12 6a6 6 0 0 1 6 6"></path><circle cx="12" cy="2" r="2"></circle></svg>`,
       render: (container) => this.radarView.render(container)
     });

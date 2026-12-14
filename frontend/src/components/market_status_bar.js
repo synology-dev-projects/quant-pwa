@@ -86,10 +86,12 @@ export function findNextHighImpactEvent(events, nowMs = Date.now()) {
   return upcoming[0] || null;
 }
 
+export const BANNER_TICKERS = ['SPX', 'QQQ', 'VIX', 'BTC'];
+
 export class MarketStatusBar {
   constructor(container) {
     this.container = container;
-    this.quotes = { SPX: null, VIX: null };
+    this.quotes = { SPX: null, QQQ: null, VIX: null, BTC: null };
     this.nextEvent = null;
     this.quoteTimer = null;
     this.macroTimer = null;
@@ -103,8 +105,7 @@ export class MarketStatusBar {
     const sess = getMarketSessionStatus();
     const sessCls = `sess-${sess.session.toLowerCase()}`;
 
-    const spxHtml = this.formatQuoteChip('SPX', this.quotes.SPX);
-    const vixHtml = this.formatQuoteChip('VIX', this.quotes.VIX);
+    const tapeHtml = BANNER_TICKERS.map((sym) => this.formatQuoteChip(sym, this.quotes[sym])).join('');
     const macroHtml = this.formatMacroChip(this.nextEvent);
 
     this.container.innerHTML = `
@@ -114,8 +115,7 @@ export class MarketStatusBar {
           <span>${sess.label}</span>
         </span>
         <div class="msb-tape">
-          ${spxHtml}
-          ${vixHtml}
+          ${tapeHtml}
         </div>
       </div>
       <div class="msb-right">
@@ -143,12 +143,15 @@ export class MarketStatusBar {
     if (!q || typeof q.price !== 'number') {
       return `<span class="msb-quote"><span class="msb-sym">${symbol}</span> <span class="msb-price">--</span></span>`;
     }
-    const priceStr = q.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const isBtc = symbol === 'BTC';
+    const priceStr = isBtc
+      ? `$${Math.round(q.price).toLocaleString('en-US')}`
+      : q.price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     let chgHtml = '';
     if (typeof q.change_pct === 'number' && !isNaN(q.change_pct)) {
       const sign = q.change_pct > 0 ? '+' : '';
       const cls = q.change_pct > 0 ? 'bull' : q.change_pct < 0 ? 'bear' : 'flat';
-      chgHtml = `<span class="msb-chg ${cls}">${sign}${q.change_pct.toFixed(2)}%</span>`;
+      chgHtml = `<span class="msb-chg ${cls}">${sign}${q.change_pct.toFixed(1)}%</span>`;
     }
     return `<span class="msb-quote"><span class="msb-sym">${symbol}</span> <span class="msb-price">${priceStr}</span>${chgHtml}</span>`;
   }
@@ -178,10 +181,7 @@ export class MarketStatusBar {
 
     this.quoteTimer = setInterval(() => {
       if (typeof document !== 'undefined' && document.hidden) return;
-      const sess = getMarketSessionStatus();
-      if (sess.isActive) {
-        this.fetchQuotes();
-      }
+      this.fetchQuotes();
     }, 60000);
 
     this.macroTimer = setInterval(() => {
@@ -215,19 +215,19 @@ export class MarketStatusBar {
 
   async fetchQuotes() {
     try {
-      const resp = await fetchWithAuth('/api/market/candles?tickers=SPX,VIX&timeframe=intraday');
+      const resp = await fetchWithAuth(`/api/market/candles?tickers=${BANNER_TICKERS.join(',')}&timeframe=intraday`);
       if (!resp || !resp.ok) return;
       const data = await resp.json();
       const results = Array.isArray(data.results) ? data.results : [];
       for (const item of results) {
         const sym = String(item.ticker || '').toUpperCase();
-        if (sym !== 'SPX' && sym !== 'VIX') continue;
+        if (!BANNER_TICKERS.includes(sym)) continue;
         const candles = Array.isArray(item.candles) ? item.candles : [];
         const lastClose = candles.length > 0 ? Number(candles[candles.length - 1].close) : null;
         const firstOpen = candles.length > 0 ? Number(candles[0].open) : null;
         const price = item.spot_price != null ? Number(item.spot_price) : lastClose;
-        let changePct = null;
-        if (price != null && firstOpen != null && firstOpen > 0) {
+        let changePct = item.session_change_pct != null ? Number(item.session_change_pct) : null;
+        if (changePct === null && price != null && firstOpen != null && firstOpen > 0) {
           changePct = ((price - firstOpen) / firstOpen) * 100;
         }
         if (price != null && !isNaN(price)) {

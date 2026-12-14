@@ -595,3 +595,41 @@
   transform: translate(-50%, -50%);
 }
 .radar-gauge-na { color: #64748b; }
+
+
+/* === Mobile Compact Density Pass (<= 640px) === */
+@media (max-width: 640px) {
+  .radar-view-container {
+    padding: 6px;
+    gap: 6px;
+  }
+  .radar-header-bar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .radar-info-ribbon {
+    padding: 4px 8px;
+    gap: 8px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .radar-info-ribbon::-webkit-scrollbar { display: none; }
+  .radar-table th,
+  .radar-table td {
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+  .radar-table th.col-ticker,
+  .radar-table td.col-ticker {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #0f172a;
+    box-shadow: 2px 0 6px rgba(0, 0, 0, 0.35);
+  }
+  .radar-table thead th.col-ticker {
+    z-index: 3;
+    background: #161b22;
+  }
+}

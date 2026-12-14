@@ -1066,3 +1066,20 @@
 .wl-walls-cell .cw { font-style: normal; color: #10b981; }
 .wl-walls-cell .pw { font-style: normal; color: #f43f5e; }
 .wl-walls-na { color: #64748b; }
+
+
+/* === Mobile Compact Density Pass (<= 640px) === */
+@media (max-width: 640px) {
+  .watchlist-view-container {
+    padding: 6px;
+    gap: 6px;
+  }
+  .watchlist-header-bar {
+    padding: 6px 8px;
+  }
+  .watchlist-table th,
+  .watchlist-table td {
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+}

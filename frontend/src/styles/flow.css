@@ -962,3 +962,35 @@
   }
 }
 
+
+
+/* === Mobile Compact Density Pass (<= 640px) === */
+@media (max-width: 640px) {
+  .flow-view-container {
+    padding: 6px;
+    gap: 8px;
+  }
+  .flow-header-bar {
+    padding: 6px 8px;
+    gap: 6px;
+  }
+  .flow-panel-hero {
+    padding: 8px;
+    gap: 6px;
+  }
+  .flow-info-ribbon {
+    padding: 4px 8px;
+    font-size: 11px;
+  }
+  .flow-sections-grid {
+    gap: 8px;
+  }
+  .flow-card-header {
+    padding: 6px 8px;
+  }
+  .flow-table th,
+  .flow-table td {
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+}
