@@ -45,7 +45,8 @@ def _fetch_window_aggregates(conn: sa.Connection, dates: List[str]) -> Dict[str,
             "top_premium_bullish": [],
             "top_hits_bullish": [],
             "top_premium_bearish": [],
-            "top_hits_bearish": []
+            "top_hits_bearish": [],
+            "top_net_premium": []
         }
 
     # 1. Top 5 Bullish by Premium Spent
@@ -160,12 +161,53 @@ def _fetch_window_aggregates(conn: sa.Connection, dates: List[str]) -> Dict[str,
             "active_days": int(r["active_days"])
         })
 
+    # 5. Top 10 by Net Premium Magnitude (Bull vs. Bear Split)
+    q_net = sa.text("""
+        SELECT
+            symbol,
+            COALESCE(SUM(CASE WHEN order_type IN ('BUY_CALL', 'SELL_PUT') THEN premium ELSE 0 END), 0) AS bull_premium,
+            COALESCE(SUM(CASE WHEN order_type IN ('BUY_PUT', 'SELL_CALL') THEN premium ELSE 0 END), 0) AS bear_premium,
+            COUNT(*) FILTER (WHERE order_type IN ('BUY_CALL', 'SELL_PUT')) AS bull_hits,
+            COUNT(*) FILTER (WHERE order_type IN ('BUY_PUT', 'SELL_CALL')) AS bear_hits,
+            COUNT(DISTINCT trade_date) AS active_days
+        FROM unusual_option_flow_te
+        WHERE trade_date = ANY(:dates)
+          AND strike_price > 0
+        GROUP BY symbol
+        ORDER BY ABS(
+            COALESCE(SUM(CASE WHEN order_type IN ('BUY_CALL', 'SELL_PUT') THEN premium ELSE 0 END), 0) -
+            COALESCE(SUM(CASE WHEN order_type IN ('BUY_PUT', 'SELL_CALL') THEN premium ELSE 0 END), 0)
+        ) DESC
+        LIMIT 10
+    """)
+    rows_net = conn.execute(q_net, {"dates": dates}).mappings().all()
+    top_net_premium = []
+    for idx, r in enumerate(rows_net, start=1):
+        bull_p = float(r["bull_premium"])
+        bear_p = float(r["bear_premium"])
+        net_p = bull_p - bear_p
+        net_fmt = f"+{_format_currency(net_p)}" if net_p > 0 else _format_currency(net_p)
+        top_net_premium.append({
+            "rank": idx,
+            "symbol": str(r["symbol"]).upper(),
+            "net_premium": net_p,
+            "formatted_net": net_fmt,
+            "bull_premium": bull_p,
+            "formatted_bull": _format_currency(bull_p),
+            "bear_premium": bear_p,
+            "formatted_bear": _format_currency(bear_p),
+            "bull_hits": int(r["bull_hits"]),
+            "bear_hits": int(r["bear_hits"]),
+            "active_days": int(r["active_days"]),
+        })
+
     return {
         "market_dates": dates,
         "top_premium_bullish": top_premium_bullish,
         "top_hits_bullish": top_hits_bullish,
         "top_premium_bearish": top_premium_bearish,
-        "top_hits_bearish": top_hits_bearish
+        "top_hits_bearish": top_hits_bearish,
+        "top_net_premium": top_net_premium,
     }
 
 
@@ -351,4 +393,112 @@ async def stream_flow_synthesis(
             "X-Accel-Buffering": "no"
         }
     )
+
+
+def _format_tape_rows(rows: Any) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        prem = float(r["premium"] or 0.0)
+        stk = float(r["strike_price"] or 0.0)
+        otm = float(r["strike_otm_pct"]) if r["strike_otm_pct"] is not None else None
+        out.append({
+            "symbol": str(r["symbol"]).upper(),
+            "strike_price": stk,
+            "strike_otm_pct": otm,
+            "expiration_date": str(r["expiration_date"]) if r["expiration_date"] else "",
+            "premium": prem,
+            "formatted_premium": _format_currency(prem),
+            "open_interest": int(r["open_interest"] or 0),
+            "is_unusual_oi": bool(r["is_unusual_oi"]),
+        })
+    return out
+
+
+def _format_oi_rows(rows: Any) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for r in rows:
+        out.append({
+            "symbol": str(r["symbol"]).upper(),
+            "strike_price": float(r["strike_price"] or 0.0),
+            "strike_otm_pct": float(r["strike_otm_pct"]) if r["strike_otm_pct"] is not None else None,
+            "expiration_date": str(r["expiration_date"]) if r["expiration_date"] else "",
+            "ioi": int(r["ioi"] or 0),
+            "daily_pct": float(r["daily_pct"]) if r["daily_pct"] is not None else None,
+            "overall_pct": float(r["overall_pct"]) if r["overall_pct"] is not None else None,
+        })
+    return out
+
+
+@router.get("/daily-tape")
+def get_flow_daily_tape(
+    as_of_date: Optional[str] = Query(None, description="Target trade date (YYYY-MM-DD). Defaults to latest session."),
+    _: str = Depends(get_current_user),
+) -> Dict[str, Any]:
+    """
+    Returns the daily TradingEdge Flow tables:
+      - Calls Bought (BUY_CALL), Puts Sold (SELL_PUT), Puts Bought (BUY_PUT), Calls Sold (SELL_CALL)
+      - Large OI Increase & Large OI Decrease (from unusual_oi_changes_te)
+    """
+    try:
+        engine = _get_engine()
+        with engine.connect() as conn:
+            if as_of_date and as_of_date.strip():
+                target_dt = str(pd.to_datetime(as_of_date.strip()).date())
+            else:
+                last_mkt = str(get_last_market_day())
+                row = conn.execute(
+                    sa.text("SELECT MAX(trade_date) FROM unusual_option_flow_te WHERE trade_date <= :dt AND strike_price > 0"),
+                    {"dt": last_mkt},
+                ).first()
+                if not row or not row[0]:
+                    row = conn.execute(
+                        sa.text("SELECT MAX(trade_date) FROM unusual_option_flow_te WHERE strike_price > 0")
+                    ).first()
+                target_dt = str(row[0]) if row and row[0] else last_mkt
+
+            tape_sql = sa.text("""
+                SELECT symbol, strike_price, strike_otm_pct, expiration_date, premium, open_interest, is_unusual_oi
+                FROM unusual_option_flow_te
+                WHERE trade_date = :dt
+                  AND order_type = :otype
+                  AND strike_price > 0
+                ORDER BY premium DESC
+                LIMIT 50
+            """)
+
+            calls_bought = _format_tape_rows(conn.execute(tape_sql, {"dt": target_dt, "otype": "BUY_CALL"}).mappings().all())
+            puts_sold = _format_tape_rows(conn.execute(tape_sql, {"dt": target_dt, "otype": "SELL_PUT"}).mappings().all())
+            puts_bought = _format_tape_rows(conn.execute(tape_sql, {"dt": target_dt, "otype": "BUY_PUT"}).mappings().all())
+            calls_sold = _format_tape_rows(conn.execute(tape_sql, {"dt": target_dt, "otype": "SELL_CALL"}).mappings().all())
+
+            oi_increases: List[Dict[str, Any]] = []
+            oi_decreases: List[Dict[str, Any]] = []
+            try:
+                oi_sql = sa.text("""
+                    SELECT symbol, strike_price, strike_otm_pct, expiration_date, ioi, daily_pct, overall_pct
+                    FROM unusual_oi_changes_te
+                    WHERE trade_date = :dt
+                      AND direction = :dir
+                    ORDER BY ABS(COALESCE(ioi, 0)) DESC
+                    LIMIT 50
+                """)
+                oi_increases = _format_oi_rows(conn.execute(oi_sql, {"dt": target_dt, "dir": "INCREASE"}).mappings().all())
+                oi_decreases = _format_oi_rows(conn.execute(oi_sql, {"dt": target_dt, "dir": "DECREASE"}).mappings().all())
+            except Exception as oi_err:
+                logger.info(f"unusual_oi_changes_te not populated or unavailable: {oi_err}")
+
+            return {
+                "status": "ok",
+                "session_date": target_dt,
+                "calls_bought": calls_bought,
+                "puts_sold": puts_sold,
+                "puts_bought": puts_bought,
+                "calls_sold": calls_sold,
+                "oi_increases": oi_increases,
+                "oi_decreases": oi_decreases,
+            }
+    except Exception as ex:
+        logger.error(f"Failed querying daily flow tape: {ex}", exc_info=True)
+        raise HTTPException(status_code=500, detail=f"Failed to query daily flow tape: {ex}")
+
 

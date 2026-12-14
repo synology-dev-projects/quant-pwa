@@ -12,6 +12,8 @@ export class FlowView {
     this.activeHurdle = 500000;
     this.clustersData = null;
     this.isLoadingClusters = false;
+    this.dailyTapeData = null;
+    this.isLoadingDailyTape = false;
     this.isLoading = false;
     this.isStreaming = false;
     this.streamAbortController = null;
@@ -44,6 +46,7 @@ export class FlowView {
 
             <div class="flow-mode-toggle" id="flowModeToggle">
               <button type="button" class="flow-mode-btn active" data-mode="rankings">Rankings</button>
+              <button type="button" class="flow-mode-btn" data-mode="tape">Daily Tape &amp; OI</button>
               <button type="button" class="flow-mode-btn" data-mode="clusters">Thematic Clusters</button>
             </div>
             <div class="flow-duration-toggle" id="flowDurationToggle">
@@ -187,6 +190,135 @@ export class FlowView {
             </div>
           </div>
 
+          <!-- Section 5: Top Net Premium (Bull vs Bear Split) -->
+          <div class="flow-card card-net-premium" id="cardTopNetPremium">
+            <div class="flow-card-header">
+              <div class="flow-card-title-group">
+                <span class="flow-card-icon">⚖️</span>
+                <h3 class="flow-card-title">Top Net Premium (Bull vs Bear)</h3>
+              </div>
+              <span class="flow-card-badge badge-gold">TOP 10</span>
+            </div>
+            <div class="flow-table-wrapper">
+              <table class="flow-table">
+                <thead>
+                  <tr>
+                    <th style="width: 34px;">#</th>
+                    <th>TICKER</th>
+                    <th>NET PREM</th>
+                    <th>BULL</th>
+                    <th>BEAR</th>
+                    <th>DAYS</th>
+                  </tr>
+                </thead>
+                <tbody id="flowBodyNetPremium">
+                  <tr><td colspan="6" class="flow-empty-state">Loading net premium flow...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Daily Flow Tape & Large OI Changes Container -->
+        <div class="flow-daily-tape-container" id="flowDailyTapeContainer" style="display: none;">
+          <div class="flow-daily-tape-grid" id="flowDailyTapeGrid">
+            <div class="flow-card card-bullish" id="cardTapeCallsBought">
+              <div class="flow-card-header">
+                <div class="flow-card-title-group">
+                  <span class="flow-card-icon">📈</span>
+                  <h3 class="flow-card-title">Calls Bought</h3>
+                </div>
+                <span class="flow-card-badge badge-green" id="badgeCallsBought">0</span>
+              </div>
+              <div class="flow-table-wrapper">
+                <table class="flow-table">
+                  <thead><tr><th>TICKER</th><th>STRIKE</th><th>EXP</th><th>PREMIUM</th></tr></thead>
+                  <tbody id="tapeCallsBought"><tr><td colspan="4" class="flow-empty-state">Loading...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="flow-card card-bullish" id="cardTapePutsSold">
+              <div class="flow-card-header">
+                <div class="flow-card-title-group">
+                  <span class="flow-card-icon">🛡️</span>
+                  <h3 class="flow-card-title">Puts Sold</h3>
+                </div>
+                <span class="flow-card-badge badge-green" id="badgePutsSold">0</span>
+              </div>
+              <div class="flow-table-wrapper">
+                <table class="flow-table">
+                  <thead><tr><th>TICKER</th><th>STRIKE</th><th>EXP</th><th>PREMIUM</th></tr></thead>
+                  <tbody id="tapePutsSold"><tr><td colspan="4" class="flow-empty-state">Loading...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="flow-card card-bearish" id="cardTapePutsBought">
+              <div class="flow-card-header">
+                <div class="flow-card-title-group">
+                  <span class="flow-card-icon">📉</span>
+                  <h3 class="flow-card-title">Puts Bought</h3>
+                </div>
+                <span class="flow-card-badge badge-red" id="badgePutsBought">0</span>
+              </div>
+              <div class="flow-table-wrapper">
+                <table class="flow-table">
+                  <thead><tr><th>TICKER</th><th>STRIKE</th><th>EXP</th><th>PREMIUM</th></tr></thead>
+                  <tbody id="tapePutsBought"><tr><td colspan="4" class="flow-empty-state">Loading...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="flow-card card-bearish" id="cardTapeCallsSold">
+              <div class="flow-card-header">
+                <div class="flow-card-title-group">
+                  <span class="flow-card-icon">🚧</span>
+                  <h3 class="flow-card-title">Calls Sold</h3>
+                </div>
+                <span class="flow-card-badge badge-red" id="badgeCallsSold">0</span>
+              </div>
+              <div class="flow-table-wrapper">
+                <table class="flow-table">
+                  <thead><tr><th>TICKER</th><th>STRIKE</th><th>EXP</th><th>PREMIUM</th></tr></thead>
+                  <tbody id="tapeCallsSold"><tr><td colspan="4" class="flow-empty-state">Loading...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="flow-card card-premium" id="cardTapeOiIncrease">
+              <div class="flow-card-header">
+                <div class="flow-card-title-group">
+                  <span class="flow-card-icon">🟢</span>
+                  <h3 class="flow-card-title">Large OI Increase</h3>
+                </div>
+                <span class="flow-card-badge badge-green" id="badgeOiIncrease">0</span>
+              </div>
+              <div class="flow-table-wrapper">
+                <table class="flow-table">
+                  <thead><tr><th>TICKER</th><th>STRIKE</th><th>EXP</th><th>IOI</th><th>DAY %</th><th>ALL %</th></tr></thead>
+                  <tbody id="tapeOiIncrease"><tr><td colspan="6" class="flow-empty-state">Loading...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="flow-card card-bearish-premium" id="cardTapeOiDecrease">
+              <div class="flow-card-header">
+                <div class="flow-card-title-group">
+                  <span class="flow-card-icon">🔴</span>
+                  <h3 class="flow-card-title">Large OI Decrease</h3>
+                </div>
+                <span class="flow-card-badge badge-blood" id="badgeOiDecrease">0</span>
+              </div>
+              <div class="flow-table-wrapper">
+                <table class="flow-table">
+                  <thead><tr><th>TICKER</th><th>STRIKE</th><th>EXP</th><th>IOI</th><th>DAY %</th><th>ALL %</th></tr></thead>
+                  <tbody id="tapeOiDecrease"><tr><td colspan="6" class="flow-empty-state">Loading...</td></tr></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- Thematic Semantic Flow Clusters Container -->
@@ -281,6 +413,8 @@ export class FlowView {
       refreshBtn.addEventListener('click', () => {
         if (this.activeViewMode === 'clusters') {
           this.loadThematicClusters();
+        } else if (this.activeViewMode === 'tape') {
+          this.loadDailyTape(this.selectedDate);
         } else {
           this.loadFlowData(this.selectedDate);
         }
@@ -288,14 +422,16 @@ export class FlowView {
     }
 
     // Row Click Delegation for Cockpit Drill-Down
-    const grid = this.container.querySelector('#flowSectionsGrid');
-    if (grid) {
-      grid.addEventListener('click', (e) => {
-        const tr = e.target.closest ? e.target.closest('tr[data-ticker]') : null;
-        if (tr && tr.dataset.ticker) {
-          this.drillDownToCockpit(tr.dataset.ticker);
-        }
-      });
+    for (const sel of ['#flowSectionsGrid', '#flowDailyTapeGrid']) {
+      const grid = this.container.querySelector(sel);
+      if (grid) {
+        grid.addEventListener('click', (e) => {
+          const tr = e.target.closest ? e.target.closest('tr[data-ticker]') : null;
+          if (tr && tr.dataset.ticker) {
+            this.drillDownToCockpit(tr.dataset.ticker);
+          }
+        });
+      }
     }
 
     // Notable Flow Card Click Delegation for Cockpit Drill-Down
@@ -367,6 +503,8 @@ export class FlowView {
     this.updateDateControls();
     if (this.activeViewMode === 'clusters') {
       this.loadThematicClusters();
+    } else if (this.activeViewMode === 'tape') {
+      this.loadDailyTape(this.selectedDate);
     } else {
       this.loadFlowData(this.selectedDate);
     }
@@ -377,6 +515,8 @@ export class FlowView {
     this.updateDateControls();
     if (this.activeViewMode === 'clusters') {
       this.loadThematicClusters();
+    } else if (this.activeViewMode === 'tape') {
+      this.loadDailyTape(this.selectedDate);
     } else {
       this.loadFlowData(this.selectedDate);
     }
@@ -680,6 +820,29 @@ ${topPremLine}
         `).join('');
       }
     }
+
+    // Render Table 5: Top Net Premium (Bull vs Bear)
+    const bodyNet = this.container.querySelector('#flowBodyNetPremium');
+    if (bodyNet) {
+      const rows = windowData.top_net_premium || [];
+      if (rows.length === 0) {
+        bodyNet.innerHTML = `<tr><td colspan="6" class="flow-empty-state">No net premium data found.</td></tr>`;
+      } else {
+        bodyNet.innerHTML = rows.map(r => {
+          const netCls = r.net_premium >= 0 ? 'metric-green' : 'metric-red';
+          return `
+            <tr data-ticker="${r.symbol}" title="Open ${r.symbol} in Cockpit">
+              <td><span class="flow-rank-pill flow-rank-${r.rank}">${r.rank}</span></td>
+              <td><span class="flow-ticker-btn">${r.symbol}</span></td>
+              <td><strong class="flow-metric-primary ${netCls}">${r.formatted_net}</strong></td>
+              <td><span class="flow-metric-secondary metric-green">${r.formatted_bull}</span></td>
+              <td><span class="flow-metric-secondary metric-red">${r.formatted_bear}</span></td>
+              <td><span class="flow-days-pill">${r.active_days}d</span></td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
   }
 
   renderErrorState() {
@@ -711,20 +874,115 @@ ${topPremLine}
     if (!this.container) return;
     const rankingsGrid = this.container.querySelector('#flowSectionsGrid');
     const clustersContainer = this.container.querySelector('#flowClustersContainer');
+    const tapeContainer = this.container.querySelector('#flowDailyTapeContainer');
     const durationToggle = this.container.querySelector('#flowDurationToggle');
 
     if (mode === 'clusters') {
       if (rankingsGrid) rankingsGrid.style.display = 'none';
+      if (tapeContainer) tapeContainer.style.display = 'none';
       if (clustersContainer) clustersContainer.style.display = 'block';
       if (durationToggle) durationToggle.style.display = 'none';
       if (!this.clustersData) {
         this.loadThematicClusters();
       }
+    } else if (mode === 'tape') {
+      if (rankingsGrid) rankingsGrid.style.display = 'none';
+      if (clustersContainer) clustersContainer.style.display = 'none';
+      if (tapeContainer) tapeContainer.style.display = 'block';
+      if (durationToggle) durationToggle.style.display = 'none';
+      this.loadDailyTape(this.selectedDate);
     } else {
       if (rankingsGrid) rankingsGrid.style.display = 'grid';
       if (clustersContainer) clustersContainer.style.display = 'none';
+      if (tapeContainer) tapeContainer.style.display = 'none';
       if (durationToggle) durationToggle.style.display = 'flex';
     }
+  }
+
+  async loadDailyTape(targetDate = null) {
+    if (!this.container || this.isLoadingDailyTape) return;
+    this.isLoadingDailyTape = true;
+    try {
+      const asOf = targetDate || this.selectedDate || '';
+      const url = asOf ? `/api/flow/daily-tape?as_of_date=${encodeURIComponent(asOf)}` : '/api/flow/daily-tape';
+      const res = await fetchWithAuth(url);
+      if (!res || !res.ok) throw new Error(`HTTP ${res?.status || 500}`);
+      this.dailyTapeData = await res.json();
+      this.renderDailyTape(this.dailyTapeData);
+    } catch (err) {
+      console.error('Failed loading daily flow tape:', err);
+      for (const id of ['#tapeCallsBought', '#tapePutsSold', '#tapePutsBought', '#tapeCallsSold']) {
+        const el = this.container?.querySelector(id);
+        if (el) el.innerHTML = `<tr><td colspan="4" class="flow-empty-state error">Failed to load tape.</td></tr>`;
+      }
+      for (const id of ['#tapeOiIncrease', '#tapeOiDecrease']) {
+        const el = this.container?.querySelector(id);
+        if (el) el.innerHTML = `<tr><td colspan="6" class="flow-empty-state error">Failed to load OI changes.</td></tr>`;
+      }
+    } finally {
+      this.isLoadingDailyTape = false;
+    }
+  }
+
+  renderDailyTape(data) {
+    if (!this.container || !data) return;
+    const renderFlowSide = (tbodyId, badgeId, rows, premClass) => {
+      const tbody = this.container.querySelector(tbodyId);
+      const badge = this.container.querySelector(badgeId);
+      const list = Array.isArray(rows) ? rows : [];
+      if (badge) badge.textContent = `${list.length}`;
+      if (!tbody) return;
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="flow-empty-state">No prints for session ${data.session_date || ''}.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(r => {
+        const otmStr = r.strike_otm_pct != null ? ` (${r.strike_otm_pct >= 0 ? '+' : ''}${Number(r.strike_otm_pct).toFixed(0)}%)` : '';
+        return `
+          <tr data-ticker="${r.symbol}" title="Open ${r.symbol} in Cockpit">
+            <td><span class="flow-ticker-btn">${r.symbol}</span></td>
+            <td>$${Number(r.strike_price || 0).toFixed(2)}${otmStr}</td>
+            <td>${r.expiration_date || '-'}</td>
+            <td><strong class="flow-metric-primary ${premClass}">${r.formatted_premium}</strong></td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    renderFlowSide('#tapeCallsBought', '#badgeCallsBought', data.calls_bought, 'metric-green');
+    renderFlowSide('#tapePutsSold', '#badgePutsSold', data.puts_sold, 'metric-green');
+    renderFlowSide('#tapePutsBought', '#badgePutsBought', data.puts_bought, 'metric-red');
+    renderFlowSide('#tapeCallsSold', '#badgeCallsSold', data.calls_sold, 'metric-red');
+
+    const renderOiSide = (tbodyId, badgeId, rows, pctClass) => {
+      const tbody = this.container.querySelector(tbodyId);
+      const badge = this.container.querySelector(badgeId);
+      const list = Array.isArray(rows) ? rows : [];
+      if (badge) badge.textContent = `${list.length}`;
+      if (!tbody) return;
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="flow-empty-state">No large OI shifts recorded for ${data.session_date || 'session'}.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.map(r => {
+        const otmStr = r.strike_otm_pct != null ? ` (${r.strike_otm_pct >= 0 ? '+' : ''}${Number(r.strike_otm_pct).toFixed(0)}%)` : '';
+        const dPct = r.daily_pct != null ? `${Number(r.daily_pct).toFixed(0)}%` : '-';
+        const oPct = r.overall_pct != null ? `${Number(r.overall_pct).toFixed(0)}%` : '-';
+        return `
+          <tr data-ticker="${r.symbol}" title="Open ${r.symbol} in Cockpit">
+            <td><span class="flow-ticker-btn">${r.symbol}</span></td>
+            <td>$${Number(r.strike_price || 0).toFixed(2)}${otmStr}</td>
+            <td>${r.expiration_date || '-'}</td>
+            <td><strong>${Number(r.ioi || 0).toLocaleString()}</strong></td>
+            <td class="${pctClass}">${dPct}</td>
+            <td>${oPct}</td>
+          </tr>
+        `;
+      }).join('');
+    };
+
+    renderOiSide('#tapeOiIncrease', '#badgeOiIncrease', data.oi_increases, 'metric-green');
+    renderOiSide('#tapeOiDecrease', '#badgeOiDecrease', data.oi_decreases, 'metric-red');
   }
 
   async loadThematicClusters() {

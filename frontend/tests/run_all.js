@@ -22,6 +22,7 @@ const testSuites = [
   'test_auth_guard.js',
   'test_tier1_ui_upgrades.js',
   'test_tier2_ui_upgrades.js',
+  'test_flow_daily_tape.js',
   'audit_layout.js'
 ];
 
