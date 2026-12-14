@@ -4248,7 +4248,6 @@ th.sort-desc .sort-icon::after {
     gap: 4px;
     scrollbar-width: none;
   }
-  .cockpit-key-levels::-webkit-scrollbar { display: none; }
   .key-level-item {
     padding: 4px 5px;
   }
