@@ -508,21 +508,21 @@ Promise.all([
 
   assert(chartInstance.canvas, 'Canvas element created in candlestick chart');
   assert(chartInstance.wrapper.className.includes('candlestick-card'), 'Wrapper has candlestick-card class');
-  assert(chartInstance.wrapper.querySelector('.candlestick-badge'), 'Renders SPX 5M badge');
-  assert(chartInstance.wrapper.querySelector('.candlestick-legend'), 'Renders legend bar');
+  assert(chartInstance.wrapper.querySelector('.candlestick-badge'), 'Renders SPX badge');
+  assert(chartInstance.wrapper.querySelector('.chart-tf-toggle'), 'Renders per-chart 5m/1D toggle');
 
-  // Verify Metrics computation
+  // Verify Slim Metrics computation (Last Price & % Change)
   const metricsMount = chartInstance.wrapper.querySelector('#candlestickMetricsMount');
   assert(metricsMount, 'Metrics mount present');
-  assert(metricsMount.innerHTML.includes('OPEN'), 'Metrics displays OPEN');
-  assert(metricsMount.innerHTML.includes('HIGH'), 'Metrics displays HIGH');
-  assert(metricsMount.innerHTML.includes('LOW'), 'Metrics displays LOW');
-  assert(metricsMount.innerHTML.includes('LAST'), 'Metrics displays LAST');
-  assert(metricsMount.innerHTML.includes('$5,610.00') || metricsMount.innerHTML.includes('$5600.00'), 'Metrics displays open price');
+  assert(metricsMount.innerHTML.includes('chip-last'), 'Metrics displays Last Price');
+  assert(metricsMount.innerHTML.includes('chip-chg'), 'Metrics displays % Change');
+  assert(!metricsMount.innerHTML.includes('OPEN'), 'Metrics omits OPEN chip');
+  assert(!metricsMount.innerHTML.includes('HIGH'), 'Metrics omits HIGH chip');
+  assert(!metricsMount.innerHTML.includes('LOW'), 'Metrics omits LOW chip');
 
   chartInstance.destroy();
   assert.equal(chartInstance.canvas, null, 'Chart cleanly destroyed');
-  console.log('  ✓ PASS: Candlestick chart component renders canvas, metrics, legend, and cleans up');
+  console.log('  ✓ PASS: Candlestick chart component renders canvas, slim metrics, 5m/1D toggle, and cleans up');
 
   console.log('\n--- TEST 9: Date Picker & Quick-Step Buttons Mounting ---');
   assert(container.innerHTML.includes('levels-controls-group'), 'Header controls group wrapper present');
