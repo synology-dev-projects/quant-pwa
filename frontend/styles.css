@@ -4242,6 +4242,7 @@ th.sort-desc .sort-icon::after {
     font-size: 13px;
   }
   .cockpit-key-levels {
+    display: grid;
     grid-template-columns: repeat(5, minmax(64px, 1fr));
     overflow-x: auto;
     gap: 4px;
