@@ -1,6 +1,6 @@
 import { AppState, fetchWithAuth } from './state.js?v=30';
 import { TabManager } from './tabs/tab_manager.js?v=30';
-import { OverviewView } from './tabs/overview_view.js?v=38';
+import { OverviewView } from './tabs/overview_view.js?v=40';
 import { CockpitView } from './tabs/cockpit_view.js?v=38';
 import { RadarView } from './tabs/radar_view.js?v=38';
 import { FlowView } from './tabs/flow_view.js?v=38';

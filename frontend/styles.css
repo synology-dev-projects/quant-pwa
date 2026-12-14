@@ -4284,3 +4284,56 @@ th.sort-desc .sort-icon::after {
     padding: 6px 8px;
   }
 }
+
+
+/* === Overview Condensed Ticker Bar & Per-Chart Timeframe === */
+.overview-actions-compact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.overview-chips-list {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 5px;
+  max-width: 100%;
+}
+.overview-chips-list::-webkit-scrollbar { display: none; }
+.overview-ticker-chip {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 11px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.overview-add-input {
+  min-height: 34px;
+  width: 96px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.overview-add-btn,
+.overview-refresh-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .overview-tickers-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .overview-actions-compact {
+    justify-content: space-between;
+  }
+  .overview-add-form {
+    flex: 1;
+  }
+  .overview-add-input {
+    flex: 1;
+    width: auto;
+  }
+}

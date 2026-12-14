@@ -1718,3 +1718,53 @@
     padding-top: 4px;
   }
 }
+
+
+/* === Slim Candlestick Card Header & Per-Chart 5m/1D Toggle === */
+.candlestick-card-header {
+  padding: 6px 10px;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.candlestick-header-left {
+  gap: 6px;
+  min-width: 0;
+}
+.candlestick-session-metrics {
+  gap: 6px;
+  flex-wrap: nowrap;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.candlestick-session-metrics .chip-chg {
+  font-size: 10.5px;
+}
+.candlestick-header-right {
+  gap: 6px;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+}
+.chart-tf-toggle {
+  display: inline-flex;
+  background: #080d1a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 5px;
+  padding: 2px;
+  gap: 2px;
+}
+.chart-tf-btn {
+  background: transparent;
+  border: none;
+  color: #94a3b8;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 3px 7px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.chart-tf-btn.active {
+  background: #1e293b;
+  color: #22d3ee;
+}

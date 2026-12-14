@@ -1,17 +1,18 @@
 import { fetchWithAuth } from '../state.js?v=30';
-import { CandlestickChart } from '../components/candlestick_chart.js?v=36';
+import { CandlestickChart } from '../components/candlestick_chart.js?v=40';
 import { LevelsView } from './levels_view.js?v=36';
 import { MacroView } from './macro_view.js?v=38';
 
 const STORAGE_KEY = 'quant_overview_tickers';
+const TF_STORAGE_KEY = 'quant_overview_timeframes';
 const DEFAULT_TICKERS = ['SPX', 'NDX', 'VIX', 'QQQ'];
 const MAX_TICKERS = 12;
 
 export class OverviewView {
   constructor() {
     this.container = null;
-    this.timeframe = 'intraday'; // 'intraday' | 'daily'
     this.tickers = this.loadSavedTickers();
+    this.tickerTimeframes = this.loadSavedTimeframes();
     this.charts = new Map();
     this.spxLevelsData = null;
     this.isLoading = false;
@@ -21,7 +22,7 @@ export class OverviewView {
       onLevelsLoaded: (data) => {
         this.spxLevelsData = data;
         const spxChart = this.charts.get('SPX');
-        if (spxChart && this.timeframe === 'intraday' && data) {
+        if (spxChart && this.getTickerTimeframe('SPX') === 'intraday' && data) {
           spxChart.updateData({
             levels: data.levels || [],
             spot_price: data.spot_price != null ? data.spot_price : spxChart.spotPrice
@@ -30,6 +31,32 @@ export class OverviewView {
       }
     });
     this.macroView = new MacroView();
+  }
+
+  loadSavedTimeframes() {
+    try {
+      const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TF_STORAGE_KEY) : null;
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed;
+        }
+      }
+    } catch (e) {}
+    return {};
+  }
+
+  saveTimeframes() {
+    try {
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem(TF_STORAGE_KEY, JSON.stringify(this.tickerTimeframes));
+      }
+    } catch (e) {}
+  }
+
+  getTickerTimeframe(ticker) {
+    const tf = this.tickerTimeframes?.[ticker];
+    return tf === 'daily' ? 'daily' : 'intraday';
   }
 
   loadSavedTickers() {
@@ -66,35 +93,24 @@ export class OverviewView {
 
     this.container.innerHTML = `
       <div class="overview-container" id="overviewContainer">
-        <!-- Top Toolbar: Timeframe Toggle + Customizable Ticker Chips -->
+        <!-- Condensed Top Ticker Bar -->
         <div class="overview-toolbar">
-          <div class="overview-toolbar-row">
-            <div class="overview-tf-toggle" role="group" aria-label="Chart Timeframe">
-              <button type="button" class="overview-tf-btn ${this.timeframe === 'intraday' ? 'active' : ''}" data-tf="intraday">
-                Intraday (5m + VWAP)
-              </button>
-              <button type="button" class="overview-tf-btn ${this.timeframe === 'daily' ? 'active' : ''}" data-tf="daily">
-                Daily (6M)
-              </button>
-            </div>
-            <button type="button" class="overview-refresh-btn" id="overviewRefreshBtn" title="Refresh Market Charts">
-              ↻ Refresh
-            </button>
-          </div>
-
           <div class="overview-tickers-bar">
             <div class="overview-chips-list" id="overviewChipsList"></div>
-            <form class="overview-add-form" id="overviewAddForm">
-              <input
-                type="text"
-                class="overview-add-input"
-                id="overviewAddInput"
-                placeholder="+ Add ticker (e.g. SPY)"
-                maxlength="12"
-                aria-label="Add Ticker"
-              />
-              <button type="submit" class="overview-add-btn" id="overviewAddBtn">Add</button>
-            </form>
+            <div class="overview-actions-compact">
+              <form class="overview-add-form" id="overviewAddForm">
+                <input
+                  type="text"
+                  class="overview-add-input"
+                  id="overviewAddInput"
+                  placeholder="+ Ticker"
+                  maxlength="12"
+                  aria-label="Add Ticker"
+                />
+                <button type="submit" class="overview-add-btn" id="overviewAddBtn">Add</button>
+              </form>
+              <button type="button" class="overview-refresh-btn" id="overviewRefreshBtn" title="Refresh Market Charts">↻</button>
+            </div>
           </div>
         </div>
 
@@ -151,17 +167,6 @@ export class OverviewView {
   bindEvents() {
     if (!this.container) return;
 
-    const tfBtns = this.container.querySelectorAll('.overview-tf-btn');
-    tfBtns.forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        const nextTf = e.currentTarget.getAttribute('data-tf');
-        if (!nextTf || nextTf === this.timeframe) return;
-        this.timeframe = nextTf;
-        tfBtns.forEach((b) => b.classList.toggle('active', b.getAttribute('data-tf') === nextTf));
-        this.loadCharts();
-      });
-    });
-
     const refreshBtn = this.container.querySelector('#overviewRefreshBtn');
     if (refreshBtn) {
       refreshBtn.addEventListener('click', () => this.loadCharts());
@@ -207,6 +212,40 @@ export class OverviewView {
     this.charts.clear();
   }
 
+  async handleTickerTimeframeChange(ticker, nextTf) {
+    this.tickerTimeframes[ticker] = nextTf;
+    this.saveTimeframes();
+    const chart = this.charts.get(ticker);
+    if (!chart) return;
+
+    try {
+      const qs = new URLSearchParams({ tickers: ticker, timeframe: nextTf });
+      const resp = await fetchWithAuth(`/api/market/candles?${qs.toString()}`);
+      if (!resp || !resp.ok) return;
+      const data = await resp.json();
+      const item = Array.isArray(data.results) ? data.results[0] : null;
+      if (!item) return;
+
+      const isSpxIntraday = ticker === 'SPX' && nextTf === 'intraday';
+      const levels = isSpxIntraday && this.spxLevelsData ? (this.spxLevelsData.levels || []) : [];
+      const spot = isSpxIntraday && this.spxLevelsData && this.spxLevelsData.spot_price != null
+        ? this.spxLevelsData.spot_price
+        : item.spot_price;
+
+      chart.updateData({
+        ticker,
+        timeframe: nextTf,
+        showVwap: nextTf === 'intraday',
+        candles: item.candles || [],
+        levels,
+        spot_price: spot,
+        as_of_date: item.as_of_date || ''
+      });
+    } catch (err) {
+      console.warn(`[OverviewView] Failed switching ${ticker} to ${nextTf}:`, err);
+    }
+  }
+
   async loadCharts() {
     const grid = this.container ? this.container.querySelector('#overviewChartsGrid') : null;
     if (!grid || this.tickers.length === 0) return;
@@ -214,34 +253,51 @@ export class OverviewView {
     this.isLoading = true;
     this.destroyCharts();
 
-    grid.innerHTML = this.tickers.map((t) => `
-      <div class="overview-chart-slot" id="overviewSlot_${t.replace(/[^A-Z0-9]/g, '_')}">
-        <div class="candlestick-loading-placeholder">
-          <div class="candlestick-pulse-spinner"></div>
-          <span>Loading ${t} (${this.timeframe === 'daily' ? 'Daily 6M' : 'Intraday 5m + VWAP'})...</span>
+    grid.innerHTML = this.tickers.map((t) => {
+      const tf = this.getTickerTimeframe(t);
+      return `
+        <div class="overview-chart-slot" id="overviewSlot_${t.replace(/[^A-Z0-9]/g, '_')}">
+          <div class="candlestick-loading-placeholder">
+            <div class="candlestick-pulse-spinner"></div>
+            <span>Loading ${t} (${tf === 'daily' ? '1D' : '5m'})...</span>
+          </div>
         </div>
-      </div>
-    `).join('');
+      `;
+    }).join('');
 
     try {
-      const qs = new URLSearchParams({
-        tickers: this.tickers.join(','),
-        timeframe: this.timeframe
-      });
-      const resp = await fetchWithAuth(`/api/market/candles?${qs.toString()}`);
-      if (!resp.ok) {
-        throw new Error(`HTTP ${resp.status}`);
+      const intradayTickers = this.tickers.filter((t) => this.getTickerTimeframe(t) === 'intraday');
+      const dailyTickers = this.tickers.filter((t) => this.getTickerTimeframe(t) === 'daily');
+
+      const fetches = [];
+      if (intradayTickers.length > 0) {
+        const qs = new URLSearchParams({ tickers: intradayTickers.join(','), timeframe: 'intraday' });
+        fetches.push(fetchWithAuth(`/api/market/candles?${qs.toString()}`).then(async (r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const d = await r.json();
+          return (d.results || []).map((item) => ({ ...item, _tf: 'intraday' }));
+        }));
       }
-      const data = await resp.json();
-      const results = Array.isArray(data.results) ? data.results : [];
+      if (dailyTickers.length > 0) {
+        const qs = new URLSearchParams({ tickers: dailyTickers.join(','), timeframe: 'daily' });
+        fetches.push(fetchWithAuth(`/api/market/candles?${qs.toString()}`).then(async (r) => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          const d = await r.json();
+          return (d.results || []).map((item) => ({ ...item, _tf: 'daily' }));
+        }));
+      }
+
+      const batches = await Promise.all(fetches);
+      const results = batches.flat();
 
       for (const item of results) {
+        const tf = item._tf || this.getTickerTimeframe(item.ticker);
         const slotId = `overviewSlot_${item.ticker.replace(/[^A-Z0-9]/g, '_')}`;
         const slot = grid.querySelector(`#${slotId}`);
         if (!slot) continue;
         slot.innerHTML = '';
 
-        const isSpxIntraday = item.ticker === 'SPX' && this.timeframe === 'intraday';
+        const isSpxIntraday = item.ticker === 'SPX' && tf === 'intraday';
         const levels = isSpxIntraday && this.spxLevelsData ? (this.spxLevelsData.levels || []) : [];
         const spot = isSpxIntraday && this.spxLevelsData && this.spxLevelsData.spot_price != null
           ? this.spxLevelsData.spot_price
@@ -249,12 +305,13 @@ export class OverviewView {
 
         const chart = new CandlestickChart(slot, {
           ticker: item.ticker,
-          timeframe: this.timeframe,
-          showVwap: this.timeframe === 'intraday',
+          timeframe: tf,
+          showVwap: tf === 'intraday',
           candles: item.candles || [],
           levels,
           spot_price: spot,
-          as_of_date: item.as_of_date || ''
+          as_of_date: item.as_of_date || '',
+          onTimeframeChange: (nextTf) => this.handleTickerTimeframeChange(item.ticker, nextTf)
         });
         this.charts.set(item.ticker, chart);
       }
@@ -264,7 +321,7 @@ export class OverviewView {
           <div class="candlestick-empty-overlay">
             <div class="candlestick-empty-icon">&#128200;</div>
             <div class="candlestick-empty-title">Market Charts Unavailable</div>
-            <div class="candlestick-empty-desc">Unable to load ${this.timeframe} market data (${err.message}).</div>
+            <div class="candlestick-empty-desc">Unable to load market data (${err.message}).</div>
           </div>
         </div>
       `;

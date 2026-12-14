@@ -21,6 +21,7 @@ export class CandlestickChart {
     this.timeframe = options.timeframe || 'intraday';
     this.showVwap = options.showVwap !== false;
     this.isLightbox = !!options.isLightbox;
+    this.onTimeframeChange = typeof options.onTimeframeChange === 'function' ? options.onTimeframeChange : null;
 
     this.wrapper = null;
     this.canvas = null;
@@ -48,7 +49,12 @@ export class CandlestickChart {
     }
     if (newOptions.as_of_date !== undefined) this.asOfDate = newOptions.as_of_date || '';
     if (newOptions.ticker !== undefined) this.ticker = newOptions.ticker || 'SPX';
-    if (newOptions.timeframe !== undefined) this.timeframe = newOptions.timeframe || 'intraday';
+    if (newOptions.timeframe !== undefined) {
+      this.timeframe = newOptions.timeframe || 'intraday';
+      this.wrapper?.querySelectorAll('.chart-tf-btn')?.forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-tf') === this.timeframe);
+      });
+    }
     if (newOptions.showVwap !== undefined) this.showVwap = newOptions.showVwap !== false;
 
     this.renderMetrics();
@@ -59,34 +65,34 @@ export class CandlestickChart {
     this.wrapper = document.createElement('div');
     this.wrapper.className = `candlestick-card ${this.isLightbox ? 'lightbox-mode' : ''}`;
 
-    // 1. Header Bar
+    // 1. Slim Header Bar (Ticker + Last/% + 5m/1D Toggle + Expand)
     const header = document.createElement('div');
     header.className = 'candlestick-card-header';
 
     const headerLeft = document.createElement('div');
     headerLeft.className = 'candlestick-header-left';
-    const tfBadge = this.timeframe === 'daily' ? '1D' : '5M';
-    const tfSubtitle = this.timeframe === 'daily'
-      ? `Daily OHLC (6M) &bull; Latest: ${this.asOfDate || 'Latest'}`
-      : `Regular Trading Hours (09:30 &ndash; 16:15 ET) &bull; Session: ${this.asOfDate || 'Latest'}`;
-    headerLeft.innerHTML = `
-      <span class="candlestick-badge">${this.ticker} ${tfBadge}</span>
-      <div>
-        <div class="candlestick-title">${this.ticker} ${this.timeframe === 'daily' ? 'Daily' : 'Session'} Candlesticks</div>
-        <div class="candlestick-subtitle">${tfSubtitle}</div>
-      </div>
-    `;
+    headerLeft.innerHTML = `<span class="candlestick-badge">${this.ticker}</span>`;
+
+    this.metricsMount = document.createElement('div');
+    this.metricsMount.className = 'candlestick-session-metrics';
+    this.metricsMount.id = 'candlestickMetricsMount';
+    headerLeft.appendChild(this.metricsMount);
     header.appendChild(headerLeft);
 
     const headerRight = document.createElement('div');
     headerRight.className = 'candlestick-header-right';
 
-    this.metricsMount = document.createElement('div');
-    this.metricsMount.className = 'candlestick-session-metrics';
-    this.metricsMount.id = 'candlestickMetricsMount';
-    headerRight.appendChild(this.metricsMount);
-
     if (!this.isLightbox) {
+      const tfToggle = document.createElement('div');
+      tfToggle.className = 'chart-tf-toggle';
+      tfToggle.setAttribute('role', 'group');
+      tfToggle.setAttribute('aria-label', `${this.ticker} Timeframe`);
+      tfToggle.innerHTML = `
+        <button type="button" class="chart-tf-btn ${this.timeframe === 'intraday' ? 'active' : ''}" data-tf="intraday">5m</button>
+        <button type="button" class="chart-tf-btn ${this.timeframe === 'daily' ? 'active' : ''}" data-tf="daily">1D</button>
+      `;
+      headerRight.appendChild(tfToggle);
+
       this.expandBtn = document.createElement('button');
       this.expandBtn.className = 'expand-btn candlestick-expand-btn';
       this.expandBtn.title = 'Expand Fullscreen';
@@ -130,24 +136,6 @@ export class CandlestickChart {
 
     this.wrapper.appendChild(this.canvasContainer);
 
-    // 3. Legend Bar
-    const legend = document.createElement('div');
-    legend.className = 'candlestick-legend';
-    const hasLevels = this.levels && this.levels.length > 0;
-    const hasVwap = this.timeframe === 'intraday' && this.showVwap && this.candles.some((c) => c.vwap != null);
-    legend.innerHTML = `
-      ${hasLevels ? `
-        <div class="legend-item"><span class="legend-dot dot-buy"></span><span>BUY Level</span></div>
-        <div class="legend-item"><span class="legend-dot dot-sell"></span><span>SELL Level</span></div>
-        <div class="legend-item"><span class="legend-dot dot-pivot"></span><span>PIVOT Level</span></div>
-      ` : ''}
-      ${hasVwap ? `<div class="legend-item"><span class="legend-line line-vwap"></span><span>VWAP</span></div>` : ''}
-      <div class="legend-item"><span class="legend-line line-spot"></span><span>Live Spot</span></div>
-      <div class="legend-item"><span class="legend-box box-bull"></span><span>Bullish</span></div>
-      <div class="legend-item"><span class="legend-box box-bear"></span><span>Bearish</span></div>
-    `;
-    this.wrapper.appendChild(legend);
-
     this.container.appendChild(this.wrapper);
 
     this.ctx = this.canvas.getContext('2d');
@@ -176,12 +164,6 @@ export class CandlestickChart {
       return;
     }
 
-    let sessionHigh = -Infinity;
-    let sessionLow = Infinity;
-    for (const c of this.candles) {
-      if (c.high > sessionHigh) sessionHigh = c.high;
-      if (c.low < sessionLow) sessionLow = c.low;
-    }
     const openBar = this.candles[0];
     const lastBar = this.candles[this.candles.length - 1];
     const sessionChange = lastBar.close - openBar.open;
@@ -190,26 +172,8 @@ export class CandlestickChart {
     const colorClass = sessionChange >= 0 ? 'text-emerald' : 'text-rose';
 
     mount.innerHTML = `
-      <div class="metric-chip">
-        <span class="chip-label">OPEN</span>
-        <span class="chip-val">$${openBar.open.toFixed(2)}</span>
-      </div>
-      <div class="metric-chip">
-        <span class="chip-label">HIGH</span>
-        <span class="chip-val chip-high">$${sessionHigh.toFixed(2)}</span>
-      </div>
-      <div class="metric-chip">
-        <span class="chip-label">LOW</span>
-        <span class="chip-val chip-low">$${sessionLow.toFixed(2)}</span>
-      </div>
-      <div class="metric-chip">
-        <span class="chip-label">LAST</span>
-        <span class="chip-val chip-last ${colorClass}">$${lastBar.close.toFixed(2)}</span>
-      </div>
-      <div class="metric-chip">
-        <span class="chip-label">SESSION</span>
-        <span class="chip-val ${colorClass}">${sign}${sessionChange.toFixed(2)} (${sign}${sessionChangePct.toFixed(2)}%)</span>
-      </div>
+      <span class="chip-val chip-last ${colorClass}">$${lastBar.close.toFixed(2)}</span>
+      <span class="chip-chg ${colorClass}">${sign}${sessionChangePct.toFixed(2)}%</span>
     `;
   }
 
@@ -219,6 +183,20 @@ export class CandlestickChart {
     if (expandBtn) {
       expandBtn.addEventListener('click', this._onExpandClick);
     }
+
+    this.wrapper?.querySelectorAll('.chart-tf-btn')?.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextTf = btn.getAttribute('data-tf');
+        if (!nextTf || nextTf === this.timeframe) return;
+        this.timeframe = nextTf;
+        this.wrapper?.querySelectorAll('.chart-tf-btn')?.forEach((b) => {
+          b.classList.toggle('active', b.getAttribute('data-tf') === nextTf);
+        });
+        if (this.onTimeframeChange) {
+          this.onTimeframeChange(nextTf, this);
+        }
+      });
+    });
 
     this._onMove = (e) => {
       if (!this.canvas || !this.candles || this.candles.length === 0) return;
@@ -255,6 +233,7 @@ export class CandlestickChart {
         spot_price: this.spotPrice,
         as_of_date: this.asOfDate,
         ticker: this.ticker,
+        timeframe: this.timeframe,
         isLightbox: true
       });
       window.quantLightbox.openCustom(modalContent);
@@ -267,8 +246,9 @@ export class CandlestickChart {
     const dpr = window.devicePixelRatio || 1;
     const canvasW = this.canvas.width / dpr;
     const canvasH = this.canvas.height / dpr;
-    const paddingLeft = 15;
-    const paddingRight = 90;
+    const isCompact = canvasW <= 480;
+    const paddingLeft = isCompact ? 6 : 15;
+    const paddingRight = isCompact ? 58 : 92;
     const plotW = canvasW - paddingLeft - paddingRight;
 
     if (x < paddingLeft || x > canvasW - paddingRight) {
@@ -362,7 +342,7 @@ export class CandlestickChart {
     const dpr = window.devicePixelRatio || 1;
     const rect = this.canvasContainer.getBoundingClientRect();
     const width = rect.width || (this.isLightbox ? 900 : 700);
-    const height = this.isLightbox ? 520 : (window.innerWidth < 768 ? 350 : 440);
+    const height = rect.height || (this.isLightbox ? 520 : (window.innerWidth < 768 ? 225 : 440));
 
     if (this.canvas.width !== width * dpr || this.canvas.height !== height * dpr) {
       this.canvas.width = width * dpr;
@@ -380,10 +360,11 @@ export class CandlestickChart {
     ctx.fillStyle = '#080d1a';
     ctx.fillRect(0, 0, width, height);
 
-    const paddingTop = 25;
-    const paddingBottom = 30;
-    const paddingLeft = 15;
-    const paddingRight = 92; // Space for right badges and Y-axis scale
+    const isCompact = width <= 480;
+    const paddingTop = isCompact ? 14 : 25;
+    const paddingBottom = isCompact ? 22 : 30;
+    const paddingLeft = isCompact ? 6 : 15;
+    const paddingRight = isCompact ? 58 : 92; // Space for right badges and Y-axis scale
     const plotW = width - paddingLeft - paddingRight;
     const plotH = height - paddingTop - paddingBottom;
 

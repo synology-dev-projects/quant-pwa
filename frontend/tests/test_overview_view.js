@@ -34,3 +34,10 @@ assert.ok(candlestickSrc.includes("#22d3ee"), 'CandlestickChart must draw VWAP i
 assert.ok(candlestickSrc.includes("this.timeframe === 'daily'"), 'CandlestickChart must support daily timeframe');
 
 console.log('✅ test_overview_view.js passed!');
+
+// 4. Verify per-chart 5m/1D toggle and slim CandlestickChart header
+assert.ok(overviewSrc.includes("quant_overview_timeframes"), 'Per-ticker timeframes must persist in localStorage');
+assert.ok(overviewSrc.includes("handleTickerTimeframeChange"), 'OverviewView must handle per-chart timeframe changes');
+assert.ok(!overviewSrc.includes("overview-tf-toggle"), 'Global top timeframe toggle must be removed');
+assert.ok(candlestickSrc.includes("chart-tf-toggle"), 'CandlestickChart must render per-chart 5m/1D toggle');
+assert.ok(!candlestickSrc.includes("candlestick-legend"), 'Bottom legend bar must be removed from CandlestickChart');
