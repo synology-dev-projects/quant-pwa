@@ -123,6 +123,9 @@ class StrikeDistributionResponse(BaseModel):
     strikes: List[StrikeDetail]
     updated_at: str
     is_fallback: bool = False
+    captured_at: Optional[str] = None
+    cache_age_seconds: Optional[int] = None
+    is_stale: bool = False
     error_code: Optional[str] = None
     error_message: Optional[str] = None
     error_traceback: Optional[str] = None
@@ -1162,6 +1165,9 @@ def _payload_dict_to_strike_response(payload: Dict[str, Any], now_iso: str) -> S
         strikes=sorted(strikes_out, key=lambda x: x.strike),
         updated_at=now_iso,
         is_fallback=False,
+        captured_at=now_iso,
+        cache_age_seconds=0,
+        is_stale=False,
     )
 
 
@@ -1171,6 +1177,7 @@ def _fetch_ibkr_gateway_strike_distribution(
     now_iso: str,
     spot_hint: Optional[float] = None,
     telemetry: Optional[Any] = None,
+    strike_range: int = 31,
 ) -> tuple[Optional[StrikeDistributionResponse], Optional[str]]:
     """Connects to IBKR Gateway via ib_async, extracts 0-max_dte chain, and caches contracts."""
     from contextlib import nullcontext
@@ -1244,18 +1251,20 @@ def _fetch_ibkr_gateway_strike_distribution(
             return_contracts=True,
             spot_override=spot_override,
             telemetry=telemetry,
+            num_strikes=strike_range,
         )
         if not payload or not payload.get("strikes"):
             return None, f"IBKR Gateway returned 0 strikes for {symbol}."
 
-        # Persist to DB during RTH (clean modelGreeks IV), or off-hours only if no cached chain exists yet
+        # Persist to DB during RTH (clean modelGreeks IV), or off-hours if cache is missing or off-center
         with _stage("ibkr_db_save"):
+            live_spot = float(payload.get("spot_price", 0.0) or 0.0)
             if _is_rth_options_open():
-                _save_ibkr_chain_cache(symbol, contracts, float(payload.get("spot_price", 0.0) or 0.0))
+                _save_ibkr_chain_cache(symbol, contracts, live_spot)
             else:
-                existing_df, _ = _load_ibkr_chain_cache(symbol)
-                if existing_df is None or existing_df.empty:
-                    _save_ibkr_chain_cache(symbol, contracts, float(payload.get("spot_price", 0.0) or 0.0))
+                existing_df, existing_spot = _load_ibkr_chain_cache(symbol)
+                if existing_df is None or existing_df.empty or not _is_ibkr_chain_cache_valid(existing_df, live_spot, existing_spot):
+                    _save_ibkr_chain_cache(symbol, contracts, live_spot)
         return _payload_dict_to_strike_response(payload, now_iso), None
     except Exception as ibkr_err:
         logger.warning(f"IBKR Gateway extraction failed for {symbol}: {ibkr_err}")
@@ -1308,11 +1317,82 @@ def _trigger_ibkr_bg_refresh(symbol: str, max_dte: int, strike_range: int, spot_
     return True
 
 
+def _is_ibkr_chain_cache_valid(
+    cached_df: Optional[pd.DataFrame],
+    spot_live: float,
+    spot_close: float,
+    max_drift_pct: float = 0.03,
+) -> bool:
+    """Returns False if the cached chain is empty, spot moved outside the strike window, or drifted skewed."""
+    if cached_df is None or cached_df.empty or spot_live <= 0.0:
+        return False
+    strikes = pd.to_numeric(cached_df["strike"], errors="coerce").dropna().unique()
+    if len(strikes) < 2:
+        return False
+    min_k = float(strikes.min())
+    max_k = float(strikes.max())
+    if spot_live <= min_k or spot_live >= max_k:
+        return False
+    if spot_close > 0.0 and abs(spot_live - spot_close) / spot_close > max_drift_pct:
+        below = int((strikes < spot_live).sum())
+        above = int((strikes > spot_live).sum())
+        if min(below, above) / len(strikes) < 0.25:
+            return False
+    return True
+
+
+IBKR_RTH_MAX_CACHE_AGE_SEC = 3600.0  # Hard 1-hour RTH freshness cap
+IBKR_WEEKDAY_OFFHOURS_MAX_AGE_SEC = 86400.0  # 24h weekday off-hours cap
+IBKR_WEEKEND_MAX_AGE_SEC = 259200.0  # 72h weekend cap (Friday close)
+
+
+def _compute_cache_freshness(cached_df: Optional[pd.DataFrame], is_rth: bool) -> tuple[Optional[str], Optional[int], bool]:
+    """Returns (captured_at_iso, cache_age_seconds, is_stale) from cached IBKR chain attrs/column."""
+    if cached_df is None or cached_df.empty:
+        return None, None, True
+    captured_at_iso: Optional[str] = None
+    age_sec: Optional[float] = None
+    if "captured_age_sec" in cached_df.attrs:
+        try:
+            age_sec = max(0.0, float(cached_df.attrs["captured_age_sec"]))
+        except (TypeError, ValueError):
+            age_sec = None
+    if "captured_at" in cached_df.columns:
+        try:
+            ts_series = pd.to_datetime(cached_df["captured_at"], utc=True, errors="coerce").dropna()
+            if not ts_series.empty:
+                latest_ts = ts_series.max()
+                captured_at_iso = latest_ts.isoformat()
+                if age_sec is None:
+                    age_sec = max(0.0, (datetime.now(timezone.utc) - latest_ts.to_pydatetime()).total_seconds())
+        except Exception:
+            pass
+    if age_sec is None:
+        return captured_at_iso, None, False
+    age_int = int(round(age_sec))
+    if is_rth:
+        is_stale = age_sec > IBKR_RTH_MAX_CACHE_AGE_SEC
+    else:
+        now_ny = datetime.now(NY_TZ)
+        max_age = IBKR_WEEKEND_MAX_AGE_SEC if now_ny.weekday() in (5, 6) or (now_ny.weekday() == 0 and now_ny.time() < dtime(9, 30)) else IBKR_WEEKDAY_OFFHOURS_MAX_AGE_SEC
+        is_stale = age_sec > max_age
+    return captured_at_iso, age_int, is_stale
+
+
+def _attach_freshness(dist: StrikeDistributionResponse, cached_df: Optional[pd.DataFrame], is_rth: bool) -> StrikeDistributionResponse:
+    captured_at_iso, age_int, is_stale = _compute_cache_freshness(cached_df, is_rth)
+    dist.captured_at = captured_at_iso
+    dist.cache_age_seconds = age_int
+    dist.is_stale = is_stale
+    return dist
+
+
 def _try_db_cache_dynamic_bsm(
     symbol: str,
     strike_range: int,
     now_iso: str,
     spot_hint: Optional[float] = None,
+    validate_center: bool = False,
 ) -> Optional[StrikeDistributionResponse]:
     """Loads persisted RTH IBKR chain from TimescaleDB and evaluates Dynamic BSM at live overnight spot."""
     cached_df, spot_close = _load_ibkr_chain_cache(symbol)
@@ -1321,11 +1401,14 @@ def _try_db_cache_dynamic_bsm(
     spot_live = _resolve_overnight_spot(symbol, spot_hint, spot_close)
     if spot_live <= 0.0:
         return None
+    if validate_center and not _is_ibkr_chain_cache_valid(cached_df, spot_live, spot_close):
+        logger.info(f"Bypassing stale/off-center IBKR DB cache for {symbol} (spot_live={spot_live:.2f}, spot_close={spot_close:.2f})")
+        return None
     try:
         dist = _build_bsm_strike_distribution(
             symbol, cached_df, spot_live, spot_close or spot_live, strike_range, now_iso, is_fallback=False
         )
-        return dist
+        return _attach_freshness(dist, cached_df, _is_rth_options_open())
     except Exception as cache_bsm_err:
         logger.warning(f"After-hours Dynamic BSM failed for {symbol}: {cache_bsm_err}")
         return None
@@ -1334,7 +1417,7 @@ def _try_db_cache_dynamic_bsm(
 def get_ibkr_strike_distribution(
     ticker: str,
     max_dte: int = 60,
-    strike_range: int = 25,
+    strike_range: int = 31,
     force_refresh: bool = False,
     spot_hint: Optional[float] = None
 ) -> StrikeDistributionResponse:
@@ -1445,26 +1528,34 @@ def get_ibkr_strike_distribution(
         is_rth = _is_rth_options_open()
         if not is_rth and not force_refresh:
             with _stage("db_cache_offhours"):
-                db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint)
+                db_dist = _try_db_cache_dynamic_bsm(symbol, strike_range, now_iso, spot_hint=spot_hint, validate_center=True)
             if db_dist is not None:
                 _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
                 tel_source = "db_cache"
                 return db_dist
 
-        # 1c. RTH Stale-While-Revalidate (SWR): serve DB cache immediately (<50ms) and refresh async if stale
+        # 1c. RTH Stale-While-Revalidate (SWR): serve DB cache immediately (<50ms) ONLY if <= 1h old and centered
         if is_rth and not force_refresh:
             with _stage("db_cache_swr"):
                 cached_df, spot_close = _load_ibkr_chain_cache(symbol)
                 db_dist = None
                 if cached_df is not None and not cached_df.empty:
+                    captured_at_iso, age_int, is_stale = _compute_cache_freshness(cached_df, is_rth=True)
                     spot_live = _resolve_overnight_spot(symbol, spot_hint, spot_close)
-                    if spot_live > 0.0:
+                    if is_stale:
+                        logger.info(f"Bypassing >1h stale RTH SWR cache for {symbol} (age={age_int}s)")
+                    elif spot_live > 0.0 and _is_ibkr_chain_cache_valid(cached_df, spot_live, spot_close):
                         try:
                             db_dist = _build_bsm_strike_distribution(
                                 symbol, cached_df, spot_live, spot_close or spot_live, strike_range, now_iso, is_fallback=False
                             )
+                            db_dist.captured_at = captured_at_iso
+                            db_dist.cache_age_seconds = age_int
+                            db_dist.is_stale = False
                         except Exception as swr_err:
                             logger.warning(f"RTH SWR Dynamic BSM failed for {symbol}: {swr_err}")
+                    elif spot_live > 0.0:
+                        logger.info(f"Bypassing stale/off-center RTH SWR cache for {symbol} (spot_live={spot_live:.2f}, spot_close={spot_close:.2f})")
             if db_dist is not None:
                 _IBKR_STRIKE_CACHE[cache_key] = (now_ts, db_dist)
                 age_sec = float(cached_df.attrs.get("captured_age_sec", CACHE_TTL_SECONDS + 1.0))
@@ -1477,7 +1568,7 @@ def get_ibkr_strike_distribution(
 
         # 2. Live / Frozen IBKR Gateway Socket Extraction (0 - max_dte)
         ibkr_dist, ibkr_err = _fetch_ibkr_gateway_strike_distribution(
-            symbol, max_dte, now_iso, spot_hint=spot_hint, telemetry=telemetry
+            symbol, max_dte, now_iso, spot_hint=spot_hint, telemetry=telemetry, strike_range=strike_range
         )
         if ibkr_dist is not None:
             _IBKR_STRIKE_CACHE[cache_key] = (now_ts, ibkr_dist)

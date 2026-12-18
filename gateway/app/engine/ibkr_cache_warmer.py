@@ -7,6 +7,8 @@ after-hours and weekend Cockpit queries stay fresh (<50ms) even if the app was n
 
 import asyncio
 import logging
+import os
+import socket
 from datetime import date, datetime, time as dtime
 from typing import List, Optional
 import pytz
@@ -17,6 +19,35 @@ NY_TZ = pytz.timezone("America/New_York")
 CORE_WARM_TICKERS = ("SPY", "QQQ", "SPX", "NVDA")
 WARM_WINDOW_START = dtime(15, 50)
 WARM_WINDOW_END = dtime(15, 58)
+WATCHDOG_FAILURE_THRESHOLD = 5  # 5 consecutive 60s failures -> alert
+
+
+def _probe_ibkr_port(host: str, port: int, timeout: float = 2.0) -> bool:
+    """Returns True if IBKR Gateway TCP socket accepts connections."""
+    try:
+        with socket.create_connection((host, int(port)), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def _send_watchdog_ntfy(title: str, message: str, priority: int = 4, tags: str = "warning") -> bool:
+    """Dispatches a deduplicated ntfy alert using common_lib if configured."""
+    try:
+        from common_lib.config.main_config import load_config
+        from common_lib.connectors.alerts import resolve_ntfy_endpoint
+        from common_lib.connectors.nfty import send_ntfy_notification
+        cfg = load_config()
+        endpoint = resolve_ntfy_endpoint(cfg)
+        topic = os.getenv("NTFY_TOPIC") or getattr(getattr(cfg, "alerts", None), "ntfy_topic", None) or "quant-system-alerts"
+        if not endpoint:
+            logger.debug("[IBKRWatchdog] ntfy endpoint not configured; skipping push alert.")
+            return False
+        send_ntfy_notification(endpoint=endpoint, topic=topic, title=title, message=message, priority=priority, tags=tags)
+        return True
+    except Exception as exc:
+        logger.warning(f"[IBKRWatchdog] Failed sending ntfy alert: {exc}")
+        return False
 
 
 def _get_watchlist_and_core_tickers() -> List[str]:
@@ -46,6 +77,44 @@ class IBKRCacheWarmer:
         self.poll_interval_sec = poll_interval_sec
         self._running = False
         self._last_warm_date: Optional[date] = None
+        self._consecutive_ibkr_failures: int = 0
+        self._ibkr_alert_sent: bool = False
+
+    def check_ibkr_health(self, host: Optional[str] = None, port: Optional[int] = None) -> bool:
+        """Probes IBKR Gateway TCP port; sends deduplicated ntfy alert on outage/recovery."""
+        try:
+            from app.config import settings
+            gw_host = host or settings.IBKR_GATEWAY_HOST
+            gw_port = int(port or settings.IBKR_GATEWAY_PORT)
+        except Exception:
+            gw_host = host or os.getenv("IBKR_GATEWAY_HOST", "192.168.1.68")
+            gw_port = int(port or os.getenv("IBKR_GATEWAY_PORT", "4001"))
+
+        is_up = _probe_ibkr_port(gw_host, gw_port)
+        if is_up:
+            if self._ibkr_alert_sent:
+                logger.info(f"[IBKRWatchdog] IBKR Gateway recovered at {gw_host}:{gw_port}")
+                _send_watchdog_ntfy(
+                    title="IBKR Gateway Recovered",
+                    message=f"IBKR Gateway ({gw_host}:{gw_port}) is back online. Live GEX/DEX resumed.",
+                    priority=3,
+                    tags="white_check_mark",
+                )
+            self._consecutive_ibkr_failures = 0
+            self._ibkr_alert_sent = False
+            return True
+
+        self._consecutive_ibkr_failures += 1
+        if self._consecutive_ibkr_failures >= WATCHDOG_FAILURE_THRESHOLD and not self._ibkr_alert_sent:
+            logger.warning(f"[IBKRWatchdog] IBKR Gateway offline ({self._consecutive_ibkr_failures} checks) at {gw_host}:{gw_port}")
+            _send_watchdog_ntfy(
+                title="IBKR Gateway Offline",
+                message=f"IBKR Gateway ({gw_host}:{gw_port}) unreachable for {self._consecutive_ibkr_failures}m. Cockpit is falling back to cached chains.",
+                priority=4,
+                tags="warning,rotating_light",
+            )
+            self._ibkr_alert_sent = True
+        return False
 
     def start(self) -> None:
         self._running = True
@@ -95,9 +164,10 @@ class IBKRCacheWarmer:
         return warmed
 
     async def run_loop(self) -> None:
-        logger.info("[IBKRWarmer] Daily 3:50 PM ET watchlist cache warmer started.")
+        logger.info("[IBKRWarmer] Daily 3:50 PM ET watchlist cache warmer + IBKR Gateway watchdog started.")
         while self._running:
             try:
+                await asyncio.to_thread(self.check_ibkr_health)
                 if self.should_warm_now():
                     await self.warm_once()
             except asyncio.CancelledError:

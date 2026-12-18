@@ -758,11 +758,19 @@ export class CockpitView {
     if (klPut) klPut.textContent = putWall > 0 ? `$${putWall.toFixed(2)}` : '--';
     if (klPutDist) klPutDist.textContent = fmtDist(putWall);
 
-    // Data Provenance Badge
+    // Data Provenance & Freshness Badge
     const provBadge = this.container.querySelector('#cockpitProvenanceBadge');
     const sourceLabel = gex.data_source_label || (this.activeDataSource === 'ibkr' ? 'IBKR' : 'TradingEdge');
-    const rawTs = gex.as_of_timestamp || data.as_of_timestamp || '';
+    const rawTs = gex.captured_at || gex.as_of_timestamp || data.as_of_timestamp || '';
+    const cacheAgeSec = (typeof gex.cache_age_seconds === 'number' && !isNaN(gex.cache_age_seconds)) ? gex.cache_age_seconds : null;
+    const isStale = Boolean(gex.is_stale);
     if (provBadge) {
+      let ageStr = '';
+      if (cacheAgeSec !== null) {
+        if (cacheAgeSec < 60) ageStr = 'just now';
+        else if (cacheAgeSec < 3600) ageStr = `${Math.floor(cacheAgeSec / 60)}m ago`;
+        else ageStr = `${Math.round(cacheAgeSec / 3600)}h ago`;
+      }
       let etStr = '';
       if (rawTs) {
         try {
@@ -777,7 +785,22 @@ export class CockpitView {
           }
         } catch (_) {}
       }
-      provBadge.textContent = etStr ? `As-Of ${etStr} · ${sourceLabel}` : sourceLabel;
+      provBadge.classList.remove('prov-live', 'prov-stale');
+      if (isStale) {
+        const suffix = this.activeDataSource === 'ibkr' ? ' — IBKR OFFLINE' : '';
+        provBadge.textContent = ageStr ? `STALE · ${ageStr}${suffix}` : `STALE · ${sourceLabel}${suffix}`;
+        provBadge.classList.add('prov-stale');
+        provBadge.setAttribute('role', 'status');
+        provBadge.title = etStr ? `Last captured ${etStr}. Data exceeded freshness threshold.` : 'Data exceeded freshness threshold.';
+      } else if (ageStr) {
+        provBadge.textContent = `LIVE · ${ageStr} · ${sourceLabel}`;
+        provBadge.classList.add('prov-live');
+        provBadge.setAttribute('role', 'status');
+        provBadge.title = etStr ? `Captured ${etStr}` : sourceLabel;
+      } else {
+        provBadge.textContent = etStr ? `As-Of ${etStr} · ${sourceLabel}` : sourceLabel;
+        provBadge.title = sourceLabel;
+      }
       provBadge.style.display = 'inline-flex';
     }
 

@@ -96,7 +96,7 @@ def test_ibkr_gateway_path_records_telemetry(auth_header):
         is_fallback=False,
     )
 
-    def fake_fetch(symbol, max_dte, now_iso, spot_hint=None, telemetry=None):
+    def fake_fetch(symbol, max_dte, now_iso, spot_hint=None, telemetry=None, strike_range=31):
         if telemetry is not None:
             telemetry.record_stage("ibkr_connect", 12.5)
             telemetry.record_stage("ibkr_stream_poll", 250.0)
@@ -142,7 +142,11 @@ def test_rth_swr_returns_cached_chain_and_triggers_single_bg_refresh():
         updated_at="2026-12-12T00:00:00+00:00",
         is_fallback=False,
     )
-    stale_df = pd.DataFrame([{"expiration": "20261218", "strike": 140.0, "option_type": "C", "open_interest": 500.0, "iv": 0.45, "spot_close": 140.0, "conid": 9001}])
+    stale_df = pd.DataFrame([
+        {"expiration": "20261218", "strike": 135.0, "option_type": "P", "open_interest": 500.0, "iv": 0.45, "spot_close": 140.0, "conid": 9000},
+        {"expiration": "20261218", "strike": 140.0, "option_type": "C", "open_interest": 500.0, "iv": 0.45, "spot_close": 140.0, "conid": 9001},
+        {"expiration": "20261218", "strike": 145.0, "option_type": "C", "open_interest": 500.0, "iv": 0.45, "spot_close": 140.0, "conid": 9002},
+    ])
     stale_df.attrs["captured_age_sec"] = 3600.0
 
     with (
