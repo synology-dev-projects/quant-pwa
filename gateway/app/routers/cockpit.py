@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.engine.service import gexdex_service, get_strike_distribution, get_ibkr_strike_distribution
+from app.core.momentum_kpis import build_momentum_kpis
 from app.core.synthesis import synthesis_registry
 
 logger = logging.getLogger("quant.gateway.cockpit")
@@ -142,6 +143,17 @@ def _format_flow_records(flow_df: Optional[pd.DataFrame]) -> List[Dict[str, Any]
     return _sanitize_for_json(records)
 
 
+def _fetch_ibkr_chain_cache_sync(symbol: str) -> pd.DataFrame:
+    """Reads cached IBKR option chain rows from TimescaleDB for pure-IBKR IV Skew KPIs."""
+    try:
+        from app.engine.service import _load_ibkr_chain_cache
+        df, _ = _load_ibkr_chain_cache(symbol)
+        return df if isinstance(df, pd.DataFrame) else pd.DataFrame()
+    except Exception as ex:
+        logger.debug(f"Could not load IBKR chain cache for momentum KPIs ({symbol}): {ex}")
+        return pd.DataFrame()
+
+
 async def get_cockpit_full_payload(ticker: str, force_refresh: bool = False) -> Dict[str, Any]:
     """Concurrently fetches GEX/DEX data and Postgres 30-Day Flow data, returning assembled cockpit payload."""
     clean_ticker = str(ticker).strip().upper().replace("$", "")
@@ -151,12 +163,15 @@ async def get_cockpit_full_payload(ticker: str, force_refresh: bool = False) -> 
             detail="Ticker symbol cannot be empty."
         )
 
-    # Concurrently execute full strike distribution calculation (both TradingEdge & IBKR) and DB options flow query
+    # Concurrently execute full strike distribution calculation (both TradingEdge & IBKR), flow, and chain cache
     gex_task = asyncio.create_task(asyncio.to_thread(get_strike_distribution, clean_ticker, 50, 25, force_refresh))
     flow_task = asyncio.create_task(asyncio.to_thread(_fetch_postgres_flow_sync, clean_ticker, 30, 500))
-    ibkr_task = asyncio.create_task(asyncio.to_thread(get_ibkr_strike_distribution, clean_ticker, 60, 25, force_refresh))
+    ibkr_task = asyncio.create_task(asyncio.to_thread(get_ibkr_strike_distribution, clean_ticker, 60, 31, force_refresh))
+    chain_task = asyncio.create_task(asyncio.to_thread(_fetch_ibkr_chain_cache_sync, clean_ticker))
 
-    gex_result, flow_result, ibkr_result = await asyncio.gather(gex_task, flow_task, ibkr_task, return_exceptions=True)
+    gex_result, flow_result, ibkr_result, chain_result = await asyncio.gather(
+        gex_task, flow_task, ibkr_task, chain_task, return_exceptions=True
+    )
 
     if isinstance(gex_result, Exception):
         tb_str = "".join(traceback.format_exception(type(gex_result), gex_result, gex_result.__traceback__))
@@ -232,12 +247,21 @@ async def get_cockpit_full_payload(ticker: str, force_refresh: bool = False) -> 
         if not ibkr_data.get("data_source_label"):
             ibkr_data["data_source_label"] = "IBKR CACHE" if ibkr_data.get("is_fallback") else "IBKR LIVE"
 
+    if isinstance(chain_result, Exception):
+        logger.debug(f"IBKR chain cache query exception for {clean_ticker}: {chain_result}")
+        chain_df = pd.DataFrame()
+    else:
+        chain_df = chain_result if isinstance(chain_result, pd.DataFrame) else pd.DataFrame()
+
+    momentum_kpis = build_momentum_kpis(chain_df=chain_df, te_gex=gex_data, ibkr_gex=ibkr_data)
+
     raw_payload = {
         "ticker": clean_ticker,
         "status": "ok",
         "as_of_timestamp": now_iso,
         "gex": gex_data,
         "ibkr_gex": ibkr_data,
+        "momentum_kpis": momentum_kpis,
         "flow": {
             "records": flow_records,
             "total_count": len(flow_records)

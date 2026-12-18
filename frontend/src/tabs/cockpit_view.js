@@ -145,6 +145,56 @@ export class CockpitView {
               </div>
             </div>
 
+            <!-- Research-Backed Momentum Microstructure KPI Strip (Option A: Pure IBKR) -->
+            <div class="momentum-kpi-strip" id="cockpitMomentumKpis" aria-label="Research-Backed Momentum KPIs">
+              <div class="momentum-kpi-card tone-muted" id="kpiOtmPutSmirk" data-kpi="otm_put_smirk">
+                <div class="mkpi-header">
+                  <span class="mkpi-title">OTM Put Smirk</span>
+                  <button type="button" class="mkpi-info-btn" data-kpi-info="otm_put_smirk" aria-label="Explain OTM Put Smirk" aria-expanded="false">?</button>
+                </div>
+                <div class="mkpi-val" id="kpiOtmPutSmirkVal">--</div>
+                <div class="mkpi-footer">
+                  <span class="mkpi-status" id="kpiOtmPutSmirkStatus">AWAITING</span>
+                  <span class="mkpi-sub" id="kpiOtmPutSmirkSub">Xing et al. (2010)</span>
+                </div>
+              </div>
+
+              <div class="momentum-kpi-card tone-muted" id="kpiAtmIvSpread" data-kpi="atm_iv_spread">
+                <div class="mkpi-header">
+                  <span class="mkpi-title">ATM C–P IV Spread</span>
+                  <button type="button" class="mkpi-info-btn" data-kpi-info="atm_iv_spread" aria-label="Explain ATM Call-Put IV Spread" aria-expanded="false">?</button>
+                </div>
+                <div class="mkpi-val" id="kpiAtmIvSpreadVal">--</div>
+                <div class="mkpi-footer">
+                  <span class="mkpi-status" id="kpiAtmIvSpreadStatus">AWAITING</span>
+                  <span class="mkpi-sub" id="kpiAtmIvSpreadSub">Cremers &amp; Weinbaum (2010)</span>
+                </div>
+              </div>
+
+              <div class="momentum-kpi-card tone-muted" id="kpiGexRegime" data-kpi="gex_regime">
+                <div class="mkpi-header">
+                  <span class="mkpi-title">Net GEX Regime</span>
+                  <button type="button" class="mkpi-info-btn" data-kpi-info="gex_regime" aria-label="Explain Net GEX Regime" aria-expanded="false">?</button>
+                </div>
+                <div class="mkpi-val" id="kpiGexRegimeVal">--</div>
+                <div class="mkpi-footer">
+                  <span class="mkpi-status" id="kpiGexRegimeStatus">AWAITING</span>
+                  <span class="mkpi-sub" id="kpiGexRegimeSub">Ni et al. (2021)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Accessible Research Tooltip Popover Modal -->
+            <div class="mkpi-tooltip-backdrop" id="momentumKpiTooltipModal" role="dialog" aria-modal="true" aria-labelledby="mkpiModalTitle" hidden>
+              <div class="mkpi-tooltip-card">
+                <div class="mkpi-tooltip-header">
+                  <h3 class="mkpi-tooltip-title" id="mkpiModalTitle">--</h3>
+                  <button type="button" class="mkpi-tooltip-close" id="mkpiTooltipCloseBtn" aria-label="Close explanation">&times;</button>
+                </div>
+                <div class="mkpi-tooltip-body" id="mkpiModalBody"></div>
+              </div>
+            </div>
+
             <!-- Canvas Chart Container Mount -->
             <div class="cockpit-chart-slot" id="cockpitChartSlot">
               <div class="chart-empty-state">
@@ -356,7 +406,32 @@ export class CockpitView {
         this.searchTicker(notableRow.dataset.ticker);
         return;
       }
+
+      // Momentum KPI Info (?) Button Click
+      const infoBtn = e.target.closest ? e.target.closest('.mkpi-info-btn[data-kpi-info]') : null;
+      if (infoBtn && this.container.contains(infoBtn)) {
+        this.openMomentumKpiTooltip(infoBtn.dataset.kpiInfo);
+        return;
+      }
+
+      // Momentum KPI Tooltip Close / Backdrop Click
+      const closeBtn = e.target.closest ? e.target.closest('#mkpiTooltipCloseBtn') : null;
+      if (closeBtn && this.container.contains(closeBtn)) {
+        this.closeMomentumKpiTooltip();
+        return;
+      }
+      if (e.target && e.target.id === 'momentumKpiTooltipModal') {
+        this.closeMomentumKpiTooltip();
+        return;
+      }
     });
+
+    if (typeof document !== 'undefined' && !this._escBound) {
+      this._escBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') this.closeMomentumKpiTooltip();
+      });
+    }
   }
 
   setDataSource(source) {
@@ -373,6 +448,7 @@ export class CockpitView {
 
     if (this.cockpitData) {
       this.renderExposureChart(this.cockpitData);
+      this.renderMomentumKpis(this.cockpitData);
     }
   }
 
@@ -699,13 +775,149 @@ export class CockpitView {
       }
     }
 
-    // 1. Key Levels Strip & QuantChart in Panel 2
+    // 1. Key Levels Strip, Momentum KPIs & QuantChart in Panel 2
     this.renderExposureChart(data);
+    this.renderMomentumKpis(data);
 
     // 2. 30-Day Options Flow Table in Panel 3
     const flowObj = data.flow || {};
     this.allFlowPrints = flowObj.records || data.flow_prints || [];
     this.renderFlowTable();
+  }
+
+  formatGexCompact(val) {
+    if (typeof val !== 'number' || isNaN(val)) return 'N/A';
+    const sign = val >= 0 ? '+' : '-';
+    const abs = Math.abs(val);
+    if (abs >= 1e9) return `${sign}$${(abs / 1e9).toFixed(2)}B`;
+    if (abs >= 1e6) return `${sign}$${(abs / 1e6).toFixed(1)}M`;
+    if (abs >= 1e3) return `${sign}$${Math.round(abs / 1e3)}K`;
+    return `${sign}$${abs.toFixed(0)}`;
+  }
+
+  renderMomentumKpis(data) {
+    if (!this.container) return;
+    const mk = (data && data.momentum_kpis) || {};
+    this._activeMomentumTooltips = mk.tooltips || this._getDefaultMomentumTooltips();
+
+    const applyCard = (cardId, valId, statusId, subId, kpi, fmtVal) => {
+      const card = this.container.querySelector(`#${cardId}`);
+      const valEl = this.container.querySelector(`#${valId}`);
+      const statusEl = this.container.querySelector(`#${statusId}`);
+      const subEl = this.container.querySelector(`#${subId}`);
+      if (!card || !valEl || !statusEl || !subEl) return;
+
+      const tone = (kpi && kpi.tone) || 'muted';
+      card.className = `momentum-kpi-card tone-${tone}`;
+      valEl.textContent = (kpi && kpi.value !== null && kpi.value !== undefined && !isNaN(kpi.value))
+        ? fmtVal(Number(kpi.value))
+        : 'N/A';
+      statusEl.textContent = (kpi && kpi.status) || 'N/A';
+      subEl.textContent = (kpi && kpi.sublabel) || 'Data unavailable';
+    };
+
+    applyCard(
+      'kpiOtmPutSmirk', 'kpiOtmPutSmirkVal', 'kpiOtmPutSmirkStatus', 'kpiOtmPutSmirkSub',
+      mk.otm_put_smirk,
+      (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)} pts`
+    );
+    applyCard(
+      'kpiAtmIvSpread', 'kpiAtmIvSpreadVal', 'kpiAtmIvSpreadStatus', 'kpiAtmIvSpreadSub',
+      mk.atm_iv_spread,
+      (v) => `${v >= 0 ? '+' : ''}${v.toFixed(2)} pts`
+    );
+    const activeRegime = this.activeDataSource === 'ibkr'
+      ? (mk.gex_regime_ibkr || mk.gex_regime_te)
+      : (mk.gex_regime_te || mk.gex_regime_ibkr);
+    applyCard(
+      'kpiGexRegime', 'kpiGexRegimeVal', 'kpiGexRegimeStatus', 'kpiGexRegimeSub',
+      activeRegime,
+      (v) => this.formatGexCompact(v)
+    );
+  }
+
+  _getDefaultMomentumTooltips() {
+    return {
+      otm_put_smirk: {
+        title: 'OTM Put Smirk (IV Skew)',
+        purpose: 'Measures how much richer out-of-the-money (OTM) Puts trade versus ATM options in implied volatility (vol points).',
+        how_to_read: [
+          { band: '<= +4.0 pts', label: 'FLAT / FAVORABLE', tone: 'bull', desc: 'Low downside fear; historically favorable multi-week drift.' },
+          { band: '+4.0 to +8.0 pts', label: 'NORMAL SKEW', tone: 'neutral', desc: 'Typical equity put skew pricing.' },
+          { band: '> +8.0 pts', label: 'STEEP PUT FEAR', tone: 'bear', desc: 'Heavy OTM put bidding; historically lags over subsequent weeks.' },
+        ],
+        citation: 'Xing, Zhang, & Zhao (2010), JFQA (~10.9%/yr risk-adjusted spread, up to 6 months).',
+      },
+      atm_iv_spread: {
+        title: 'ATM Call-Put IV Spread',
+        purpose: 'Measures liquid same-strike Call IV minus Put IV within +/-5% of spot (put-call parity deviations).',
+        how_to_read: [
+          { band: '>= +1.0 pts', label: 'CALLS BID', tone: 'bull', desc: 'Calls priced richer than matched puts; historically positive 1-week drift.' },
+          { band: '-1.0 to +1.0 pts', label: 'BALANCED', tone: 'neutral', desc: 'Near put-call parity; no strong skew imbalance.' },
+          { band: '<= -1.0 pts', label: 'PUTS BID', tone: 'bear', desc: 'Puts priced richer than matched calls; historically softer 1-week drift.' },
+        ],
+        citation: 'Cremers & Weinbaum (2010), JFQA (~50 bps/week predictability).',
+      },
+      gex_regime: {
+        title: 'Net GEX Regime (Momentum Speed Limit)',
+        purpose: 'Measures aggregate dealer gamma posture (1%-move standard) to gauge whether dealer hedging dampens or amplifies momentum.',
+        how_to_read: [
+          { band: 'Net GEX < 0', label: 'TREND / AMPLIFY', tone: 'warn', desc: 'Negative dealer gamma; delta-hedging chases moves and fuels momentum.' },
+          { band: 'Net GEX >= 0', label: 'PIN / DAMPEN', tone: 'cool', desc: 'Positive dealer gamma; delta-hedging cushions swings and favors pinning.' },
+        ],
+        citation: 'Ni, Pearson, Poteshman, & White (2021), RFS; Barbon & Buraschi, Gamma Fragility.',
+      },
+    };
+  }
+
+  openMomentumKpiTooltip(key) {
+    if (!this.container || !key) return;
+    const tooltips = this._activeMomentumTooltips || this._getDefaultMomentumTooltips();
+    const info = tooltips[key];
+    if (!info) return;
+
+    const modal = this.container.querySelector('#momentumKpiTooltipModal');
+    const titleEl = this.container.querySelector('#mkpiModalTitle');
+    const bodyEl = this.container.querySelector('#mkpiModalBody');
+    if (!modal || !titleEl || !bodyEl) return;
+
+    titleEl.textContent = info.title || key;
+    const bandsHtml = (info.how_to_read || []).map(b => `
+      <div class="mkpi-band-row tone-${this.escapeHtml(b.tone || 'neutral')}">
+        <span class="mkpi-band-range">${this.escapeHtml(b.band)}</span>
+        <span class="mkpi-band-label">${this.escapeHtml(b.label)}</span>
+        <span class="mkpi-band-desc">${this.escapeHtml(b.desc)}</span>
+      </div>
+    `).join('');
+
+    bodyEl.innerHTML = `
+      <div class="mkpi-section">
+        <div class="mkpi-section-lbl">PURPOSE</div>
+        <p class="mkpi-section-text">${this.escapeHtml(info.purpose || '')}</p>
+      </div>
+      <div class="mkpi-section">
+        <div class="mkpi-section-lbl">HOW TO READ</div>
+        <div class="mkpi-bands-list">${bandsHtml}</div>
+      </div>
+      <div class="mkpi-section">
+        <div class="mkpi-section-lbl">RESEARCH BACKING</div>
+        <p class="mkpi-citation">${this.escapeHtml(info.citation || '')}</p>
+      </div>
+    `;
+
+    this.container.querySelectorAll('.mkpi-info-btn').forEach(btn => {
+      btn.setAttribute('aria-expanded', btn.dataset.kpiInfo === key ? 'true' : 'false');
+    });
+    modal.hidden = false;
+  }
+
+  closeMomentumKpiTooltip() {
+    if (!this.container) return;
+    const modal = this.container.querySelector('#momentumKpiTooltipModal');
+    if (modal) modal.hidden = true;
+    this.container.querySelectorAll('.mkpi-info-btn').forEach(btn => {
+      btn.setAttribute('aria-expanded', 'false');
+    });
   }
 
   renderExposureChart(data) {
