@@ -64,6 +64,9 @@ logger = logging.getLogger("quant.gateway")
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Startup: Fail fast on missing or unsafe security configuration
+    settings.validate_required_settings()
+
     # Startup: Auto-migrate & verify canonical database schemas
     try:
         from common_lib.database.schemas import ensure_all_schemas
