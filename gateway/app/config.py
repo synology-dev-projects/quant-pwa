@@ -1,13 +1,30 @@
+import json
 import os
+from pathlib import Path
 from typing import List
 from dotenv import load_dotenv
 
 load_dotenv()
 
+
+def _load_version_metadata() -> dict:
+    """Reads version.json as Single Source of Truth for APP_VERSION and APP_BUILD."""
+    version_file = Path(__file__).resolve().parents[2] / "version.json"
+    try:
+        if version_file.exists():
+            return json.loads(version_file.read_text(encoding="utf-8"))
+    except Exception:
+        pass
+    return {}
+
+
+_VERSION_META = _load_version_metadata()
+
+
 class Settings:
     # Application & Environment Metadata
-    APP_VERSION: str = os.getenv("APP_VERSION", "v1.3.5")
-    APP_BUILD: str = os.getenv("APP_BUILD", "2026-12-18-01")
+    APP_VERSION: str = os.getenv("APP_VERSION", _VERSION_META.get("version", "v0.0.0"))
+    APP_BUILD: str = os.getenv("APP_BUILD", _VERSION_META.get("build", "unknown"))
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "production")
 
     # Security & Passcode / Session Auth (fail-closed: no hardcoded demo defaults)
