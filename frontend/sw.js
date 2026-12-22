@@ -12,6 +12,8 @@ const ASSETS_TO_CACHE = [
   './src/tabs/flow_view.js',
   './src/tabs/watchlist_view.js',
   './src/tabs/levels_view.js',
+  './src/tabs/overview_view.js',
+  './src/utils/dom.js',
   './src/styles/radar.css',
   './src/styles/flow.css',
   './src/styles/watchlist.css',
@@ -52,8 +54,8 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Never cache API streaming or dynamic NAS endpoints
-  if (event.request.url.includes('/api/')) {
+  // Never cache non-GET requests, API streaming, or dynamic NAS endpoints
+  if (event.request.method !== 'GET' || event.request.url.includes('/api/')) {
     return;
   }
 

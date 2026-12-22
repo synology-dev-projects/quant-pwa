@@ -19,7 +19,9 @@ def _urlsafe_b64decode(data: str) -> bytes:
 
 
 def _get_signing_key() -> bytes:
-    key_str = settings.SESSION_SECRET_KEY or settings.APP_PASSCODE or "quant-session-secret-key-fallback"
+    key_str = (settings.SESSION_SECRET_KEY or settings.APP_PASSCODE or "").strip()
+    if not key_str:
+        raise RuntimeError("SESSION_SECRET_KEY or APP_PASSCODE must be configured.")
     return key_str.encode('utf-8')
 
 
