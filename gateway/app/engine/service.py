@@ -1,6 +1,9 @@
 """Backward-compatible re-export shim for the GEX/DEX engine package."""
 
 from app.engine.gexdex.chain_cache import (  # noqa: F401
+    IBKR_RTH_MAX_CACHE_AGE_SEC,
+    IBKR_WEEKDAY_OFFHOURS_MAX_AGE_SEC,
+    IBKR_WEEKEND_MAX_AGE_SEC,
     _IBKR_CACHE_TABLE_READY,
     _attach_freshness,
     _compute_cache_freshness,
@@ -13,6 +16,7 @@ from app.engine.gexdex.chain_cache import (  # noqa: F401
     _save_ibkr_chain_cache,
 )
 from app.engine.gexdex.facade import (  # noqa: F401
+    GEXDEX_CACHE_TTL,
     _GEXDEX_MEMORY_CACHE,
     GexDexService,
     _get_cache_key,
@@ -35,6 +39,8 @@ from app.engine.gexdex.schemas import (  # noqa: F401
     StrikeDistributionResponse,
 )
 from app.engine.gexdex.tradingedge_provider import (  # noqa: F401
+    BENCHMARK_FALLBACK_SPOTS,
+    CACHE_TTL_SECONDS,
     _CHART_CACHE,
     _RAW_CACHE,
     _SESSION_LOCK,

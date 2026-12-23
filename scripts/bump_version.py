@@ -35,7 +35,11 @@ def get_version_json_version(content: str) -> str:
 
 def get_config_py_version(content: str) -> str:
     match = re.search(r'APP_VERSION:\s*str\s*=\s*os\.getenv\("APP_VERSION",\s*"([^"]+)"\)', content)
-    return match.group(1).strip() if match else ""
+    if match:
+        return match.group(1).strip()
+    if '_VERSION_META.get("version"' in content and "version.json" in content:
+        return get_version_json_version(read_file(VERSION_JSON))
+    return ""
 
 
 def get_settings_modal_version(content: str) -> str:

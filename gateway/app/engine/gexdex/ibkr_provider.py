@@ -41,6 +41,7 @@ from app.engine.gexdex.chain_cache import (
     _resolve_overnight_spot,
     _save_ibkr_chain_cache,
 )
+from app.engine.gexdex.tradingedge_provider import CACHE_TTL_SECONDS
 
 _IBKR_STRIKE_CACHE: Dict[str, tuple[float, StrikeDistributionResponse]] = {}
 
