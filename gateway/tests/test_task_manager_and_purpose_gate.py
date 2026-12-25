@@ -7,8 +7,11 @@ import pytest
 
 pytestmark = pytest.mark.host_only
 
+_parents = Path(__file__).resolve().parents
+if len(_parents) <= 3 or not (_parents[3] / "scripts" / "task_manager.py").exists():
+    pytest.skip("workspace scripts/task_manager.py not present in container environment", allow_module_level=True)
 
-FLEET_ROOT = Path(__file__).resolve().parents[3]
+FLEET_ROOT = _parents[3]
 TASK_MANAGER_SCRIPT = FLEET_ROOT / "scripts" / "task_manager.py"
 
 
