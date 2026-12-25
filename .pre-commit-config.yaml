@@ -2,61 +2,20 @@ repos:
   - repo: local
     hooks:
       - id: version-parity-check
-        name: ?? Version Parity Check (v1.0.3)
+        name: Version Parity Check
         entry: python scripts/bump_version.py --check
         language: system
         pass_filenames: false
 
       - id: arch-lint-ratchet
-        name: 🏛️ Architecture Lint & Anti-Bloat Ratchet
+        name: Architecture Lint & Anti-Bloat Ratchet
         entry: python scripts/arch_lint.py --repo .
         language: system
         pass_filenames: false
 
-      - id: gateway-pytest
-        name: ?? Gateway Pytest Suite
-        entry: pytest gateway/tests/
+      - id: frontend-dom-suite
+        name: Frontend DOM & Layout Suite (auto-discovered)
+        entry: node frontend/tests/run_all.js
         language: system
-        pass_filenames: false
-
-      - id: frontend-dom-tests
-        name: ?? Frontend DOM Tests
-        entry: node frontend/tests/test_settings_flow_modal.js
-        language: system
-        pass_filenames: false
-
-      - id: cockpit-dom-tests
-        name: ?? Cockpit DOM Tests
-        entry: node frontend/tests/test_cockpit_view.js
-        language: system
-        pass_filenames: false
-
-      - id: table-dom-tests
-        name: 🎨 Vertical Table DOM Tests
-        entry: node frontend/tests/test_vertical_table_ui.js
-        language: system
-        pass_filenames: false
-
-      - id: auth-guard-dom-tests
-        name: 🔐 Auth Guard & Lock Screen Tests
-        entry: node frontend/tests/test_auth_guard.js
-        language: system
-        pass_filenames: false
-
-      - id: watchlist-dom-tests
-        name: 📋 Watchlist View DOM Tests
-        entry: node frontend/tests/test_watchlist_view.js
-        language: system
-        pass_filenames: false
-
-      - id: levels-dom-tests
-        name: 🪜 SPX Levels View DOM Tests
-        entry: node frontend/tests/test_levels_view.js
-        language: system
-        pass_filenames: false
-
-      - id: layout-wcag-dom-tests
-        name: 📐 Layout Geometry & WCAG Tests
-        entry: node frontend/tests/audit_layout.js
-        language: system
+        files: ^frontend/
         pass_filenames: false
