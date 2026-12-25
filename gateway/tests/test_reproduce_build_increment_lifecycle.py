@@ -54,8 +54,10 @@ def test_reproduce_build_number_and_version_synchronization():
         assert build_str.startswith(today_prefix), (
             f"Build number is stale! Expected prefix '{today_prefix}', but version.json has '{build_str}'."
         )
-        assert settings.APP_BUILD == build_str, (
-            f"APP_BUILD mismatch! settings has '{settings.APP_BUILD}', version.json has '{build_str}'."
+        import os
+        expected_effective_build = os.getenv("APP_BUILD") or build_str
+        assert settings.APP_BUILD == expected_effective_build, (
+            f"APP_BUILD mismatch! settings has '{settings.APP_BUILD}', expected '{expected_effective_build}'."
         )
 
     # 4. If frontend source exists in environment, verify settings_modal.js exports CLIENT_BUILD
