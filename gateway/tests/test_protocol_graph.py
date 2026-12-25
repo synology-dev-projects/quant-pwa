@@ -5,6 +5,8 @@ import subprocess
 import pytest
 from pathlib import Path
 
+pytestmark = pytest.mark.host_only
+
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent.parent
 SCRIPT_PATH = WORKSPACE_ROOT / "scripts" / "protocol_graph.py"
 

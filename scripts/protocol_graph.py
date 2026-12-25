@@ -144,6 +144,116 @@ def append_audit(state, event, details=""):
     })
 
 
+TIER_RANK = {"S": 0, "M": 1, "L": 2}
+
+HARD_ESCALATION_RULES = [
+    {
+        "min_tier": "L",
+        "category": "database",
+        "prefixes": ("common_lib/database/",),
+        "exact": ("common_lib/connectors/postgres.py", "common_lib/connectors/oracle.py"),
+        "checks": (
+            "Connection-pool leak probe (no engine.dispose() per query; @lru_cache singleton reused)",
+            "Synology NAS <350MB RAM watchdog verification",
+        ),
+    },
+    {
+        "min_tier": "M",
+        "category": "auth",
+        "prefixes": (),
+        "exact": ("gateway/app/core/auth.py", "gateway/app/core/security.py"),
+        "checks": (
+            "Fail-closed API key & constant-time secrets.compare_digest review",
+        ),
+    },
+    {
+        "min_tier": "M",
+        "category": "infra",
+        "prefixes": (),
+        "exact": (".github/workflows/deploy.yml",),
+        "filenames": ("Dockerfile", "docker-compose.yml"),
+        "patterns": ("Dockerfile.", "docker-compose."),
+        "checks": (
+            "Synology NAS <350MB RAM watchdog & container resource limit check",
+        ),
+    },
+]
+
+
+def _normalize_repo_path(path_str):
+    return str(path_str).replace("\\", "/").lstrip("./").strip()
+
+
+def evaluate_blast_radius_escalation(modified_files, requested_tier="S"):
+    """Evaluate hard escalation rules for database, auth, and infra paths.
+
+    Returns (effective_tier, triggers, required_checks).
+    triggers is a list of dicts: {path, category, min_tier}.
+    """
+    req = str(requested_tier or "S").upper()
+    if req not in TIER_RANK:
+        req = "S"
+
+    effective_tier = req
+    triggers = []
+    checks = []
+    seen_checks = set()
+    seen_triggers = set()
+
+    for raw in modified_files or []:
+        norm = _normalize_repo_path(raw)
+        if not norm:
+            continue
+        fname = norm.rsplit("/", 1)[-1]
+        for rule in HARD_ESCALATION_RULES:
+            matched = (
+                any(norm.startswith(p) or f"/{p}" in norm for p in rule.get("prefixes", ()))
+                or any(norm == e or norm.endswith(f"/{e}") for e in rule.get("exact", ()))
+                or fname in rule.get("filenames", ())
+                or any(fname.startswith(pat) for pat in rule.get("patterns", ()))
+            )
+            if not matched:
+                continue
+            trig_key = (norm, rule["category"])
+            if trig_key not in seen_triggers:
+                seen_triggers.add(trig_key)
+                triggers.append({
+                    "path": norm,
+                    "category": rule["category"],
+                    "min_tier": rule["min_tier"],
+                })
+            if TIER_RANK[rule["min_tier"]] > TIER_RANK[effective_tier]:
+                effective_tier = rule["min_tier"]
+            for chk in rule.get("checks", ()):
+                if chk not in seen_checks:
+                    seen_checks.add(chk)
+                    checks.append(chk)
+
+    return effective_tier, triggers, checks
+
+
+def _collect_modified_files(workdir=None):
+    """Collect unstaged + staged modified file paths from git."""
+    target = workdir or get_effective_workdir()
+    try:
+        res = subprocess.run(["git", "diff", "--name-only"], cwd=str(target), capture_output=True, text=True, check=False)
+        res_staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(target), capture_output=True, text=True, check=False)
+        combined = (res.stdout or "") + "\n" + (res_staged.stdout or "")
+        return list(dict.fromkeys(f.strip() for f in combined.splitlines() if f.strip()))
+    except Exception:
+        return []
+
+
+def _print_escalation_notice(requested_tier, effective_tier, triggers, required_checks):
+    print(f"\n[ESCALATED] Blast-Radius Hard Escalation: Tier {requested_tier} -> Tier {effective_tier}")
+    for trig in triggers:
+        print(f"   - [{trig['category'].upper()} -> min Tier {trig['min_tier']}] {trig['path']}")
+    if required_checks:
+        print("   Mandatory Safety Checks:")
+        for chk in required_checks:
+            print(f"     * {chk}")
+
+
 NODE_SKILL_MAP = {
     "PHASE_0_INTAKE": {
         "skill": "captain-orchestrator",
@@ -267,6 +377,28 @@ def cmd_list(args):
     print("==================================================================")
 
 
+def _invoke_task_manager(tm_args):
+    """Best-effort/guarded call into scripts/task_manager.py when a ticket ID is active."""
+    if os.environ.get("PROTOCOL_TEST_MODE") or os.environ.get("PROTOCOL_SKIP_TASK_MANAGER"):
+        return 0, "", ""
+    tm_script = FLEET_ROOT / "scripts" / "task_manager.py"
+    if not tm_script.exists():
+        return 0, "", ""
+    res = subprocess.run(
+        [sys.executable, str(tm_script), *tm_args],
+        cwd=str(FLEET_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return res.returncode, res.stdout or "", res.stderr or ""
+
+
+def _is_ticket_id(task_id):
+    import re
+    return bool(task_id and re.match(r"^(FEAT|ENH|BUG)-[A-Z0-9-]+$", str(task_id).strip(), re.IGNORECASE))
+
+
 def cmd_start(args):
     workflow_type = args.type
     name = args.name or "unnamed-task"
@@ -279,6 +411,17 @@ def cmd_start(args):
         print("       Automatically intercepting as a Nested Staging Defect sub-workflow...")
         cmd_staging_bug(args)
         return
+
+    # Auto-claim ticket in task_manager.py when --task matches a ticket ID
+    if _is_ticket_id(task_id):
+        claim_cmd = ["claim", "--id", task_id, "--branch", f"{'fix' if workflow_type == 'bug' else 'feat'}/{task_id}"]
+        if getattr(args, "force", False):
+            claim_cmd.append("--force")
+        rc, out, err = _invoke_task_manager(claim_cmd)
+        if rc != 0:
+            # Allow re-running start on an already claimed task only if explicitly forced
+            print(f"[STOP] [TASK CLAIM BLOCKED] {out.strip() or err.strip()}", file=sys.stderr)
+            sys.exit(1)
 
     if workflow_type == "bug":
         active_node = "PHASE_0_INTAKE"
@@ -524,18 +667,48 @@ def cmd_plan_approve(args):
         print("[ERROR] No active workflow to approve.", file=sys.stderr)
         sys.exit(1)
 
+    task_id = state.get("task_id")
+    override_purpose = getattr(args, "override_purpose", False)
+    if state.get("workflow_type") == "feature" and _is_ticket_id(task_id):
+        if override_purpose:
+            append_audit(state, "PURPOSE_GATE_OVERRIDDEN", f"Director explicitly bypassed Purpose Gate for {task_id}")
+        else:
+            rc, out, err = _invoke_task_manager(["check-purpose", "--id", task_id])
+            if rc != 0:
+                print(f"[STOP] [PURPOSE GATE BLOCKED] {out.strip() or err.strip()}", file=sys.stderr)
+                print("   Pass --override-purpose to explicitly bypass if you disagree with the verdict.", file=sys.stderr)
+                sys.exit(1)
+
     tier = getattr(args, "tier", None) or "S"
     tier = tier.upper()
-    state["execution_tier"] = tier
+    candidate_files = list(getattr(args, "files", None) or [])
+    env_diff = os.environ.get("PROTOCOL_TEST_AUDIT_DIFF")
+    if env_diff is not None:
+        candidate_files.extend(f.strip() for f in env_diff.splitlines() if f.strip())
+    elif not candidate_files:
+        candidate_files.extend(_collect_modified_files())
+
+    effective_tier, triggers, required_checks = evaluate_blast_radius_escalation(candidate_files, tier)
+    state["execution_tier"] = effective_tier
+    if required_checks:
+        state["required_safety_checks"] = required_checks
     state["guards"]["plan_approved"] = True
     if state["workflow_type"] == "bug":
         state["active_node"] = "PHASE_1_RED_GATE"
     elif state["workflow_type"] == "feature":
         state["active_node"] = "PHASE_2_SEQUENCING"
 
-    append_audit(state, "PLAN_APPROVED", f"User approved plan under Execution Tier {tier}")
+    if effective_tier != tier:
+        append_audit(
+            state,
+            "BLAST_RADIUS_ESCALATED",
+            f"Auto-escalated Tier {tier} -> {effective_tier} ({', '.join(t['path'] for t in triggers)})",
+        )
+        _print_escalation_notice(tier, effective_tier, triggers, required_checks)
+
+    append_audit(state, "PLAN_APPROVED", f"User approved plan under Execution Tier {effective_tier}")
     save_state(state)
-    print(f"[OK] Plan Approved (Execution Tier: {tier}). Graph advanced to node: {state['active_node']}.")
+    print(f"[OK] Plan Approved (Execution Tier: {effective_tier}). Graph advanced to node: {state['active_node']}.")
     skill_name, skill_path, skill_hint = get_node_bound_skill(state['active_node'], state['workflow_type'], state['task_name'])
     print(f"   [ACTIVE SKILL] {skill_name} ({skill_path}): {skill_hint}")
 
@@ -677,6 +850,20 @@ def cmd_audit(args):
         smap_script = FLEET_ROOT / "scripts" / "system_map.py"
         if smap_script.exists():
             subprocess.run([sys.executable, str(smap_script), "check", "--warn-only"], cwd=str(smap_script.parent.parent))
+
+    # Re-evaluate Blast-Radius Hard Escalation Triggers on actual diff
+    current_tier = state.get("execution_tier", "S").upper()
+    effective_tier, triggers, required_checks = evaluate_blast_radius_escalation(modified_files, current_tier)
+    if required_checks:
+        state["required_safety_checks"] = required_checks
+    if effective_tier != current_tier:
+        state["execution_tier"] = effective_tier
+        append_audit(
+            state,
+            "BLAST_RADIUS_ESCALATED",
+            f"Audit auto-escalated Tier {current_tier} -> {effective_tier} ({', '.join(t['path'] for t in triggers)})",
+        )
+        _print_escalation_notice(current_tier, effective_tier, triggers, required_checks)
 
     state["guards"]["adversarial_audit_passed"] = True
     state["active_node"] = "PHASE_5_STAGING"
@@ -893,6 +1080,9 @@ def cmd_promote_prod(args):
 
     append_audit(state, "PROD_PROMOTED", "Fleet successfully deployed and verified green on production (master)")
     save_state(state)
+    task_id = state.get("task_id")
+    if _is_ticket_id(task_id):
+        _invoke_task_manager(["complete", "--id", task_id])
     _run_workspace_sync_push("chore(sync): post-prod workspace sync")
     print("\n🎉 PRODUCTION DEPLOYMENT & CI VALIDATION 100% GREEN ACROSS FLEET!")
     print("   To conclude this workflow, run: python scripts/protocol_graph.py reset")
@@ -995,6 +1185,7 @@ def main():
     p_start = subparsers.add_parser("start")
     p_start.add_argument("--type", choices=["bug", "feature", "polish"], default="bug", help="Workflow type")
     p_start.add_argument("--name", default="unnamed", help="Task name / issue description")
+    p_start.add_argument("--force", action="store_true", help="Override active task claim lock when starting")
 
     p_sbug = subparsers.add_parser("staging-bug", help="Spawn a nested bug remediation workflow from staging")
     p_sbug.add_argument("--name", required=True, help="Defect description / bug name")
@@ -1009,6 +1200,8 @@ def main():
     subparsers.add_parser("list", help="List all active parallel protocol workflows")
     p_app = subparsers.add_parser("plan-approve")
     p_app.add_argument("--tier", choices=["S", "M", "L", "s", "m", "l"], default="S", help="Execution Tier (S: Solo, M: Domain Crew, L: Full Fleet)")
+    p_app.add_argument("--files", nargs="*", default=None, help="Planned modified file paths for blast-radius escalation checks")
+    p_app.add_argument("--override-purpose", action="store_true", help="Explicitly bypass Purpose Gate verdict for a feature ticket")
 
     p_red = subparsers.add_parser("red")
     p_red.add_argument("--test", required=True, help="Path to reproduction test file")

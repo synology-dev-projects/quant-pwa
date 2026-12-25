@@ -1,33 +1,46 @@
 /**
  * frontend/tests/run_all.js
- * Consolidated runner for all frontend DOM, component, and layout test suites.
- * Executes all 9 suites sequentially via spawnSync, capturing exit codes,
- * and aggregating metrics into a unified report.
+ * Auto-discovering runner for all frontend DOM, component, and layout test suites.
+ * Supports optional `--files a.js,b.js` to run a targeted slice in Tier 1 pre-commit.
  */
 import { spawnSync } from 'child_process';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const testSuites = [
-  'test_settings_flow_modal.js',
-  'test_cockpit_view.js',
-  'test_watchlist_view.js',
-  'test_levels_view.js',
-  'test_levels_macro_ribbon.js',
-  'test_levels_conviction_cards.js',
-  'test_vertical_table_ui.js',
-  'test_auth_guard.js',
-  'test_tier1_ui_upgrades.js',
-  'test_tier2_ui_upgrades.js',
-  'test_flow_daily_tape.js',
-  'audit_layout.js'
-];
+const TEST_FILE_PATTERN = /^(test_.*|audit_layout)\.js$/;
+
+function discoverSuites() {
+  return fs
+    .readdirSync(__dirname)
+    .filter((name) => name !== 'run_all.js' && TEST_FILE_PATTERN.test(name))
+    .sort();
+}
+
+function parseSelectedSuites(argv) {
+  const filesIdx = argv.indexOf('--files');
+  if (filesIdx !== -1 && argv[filesIdx + 1]) {
+    const requested = argv[filesIdx + 1]
+      .split(',')
+      .map((s) => path.basename(s.trim()))
+      .filter((s) => s && s !== 'run_all.js' && fs.existsSync(path.resolve(__dirname, s)));
+    return requested;
+  }
+  return discoverSuites();
+}
+
+const testSuites = parseSelectedSuites(process.argv.slice(2));
+
+if (testSuites.length === 0) {
+  console.log('No matching frontend DOM test suites to run.');
+  process.exit(0);
+}
 
 console.log('==================================================================');
-console.log('  RUNNING ALL FRONTEND DOM & LAYOUT TEST SUITES                   ');
+console.log(`  RUNNING ${testSuites.length} FRONTEND DOM & LAYOUT TEST SUITES`);
 console.log('==================================================================\n');
 
 const startTime = Date.now();
@@ -37,10 +50,10 @@ for (const suite of testSuites) {
   const suitePath = path.resolve(__dirname, suite);
   const suiteStart = Date.now();
   console.log(`▶ [${passedCount + 1}/${testSuites.length}] Executing: ${suite}...`);
-  
+
   const res = spawnSync(process.execPath, [suitePath], {
     stdio: 'inherit',
-    cwd: path.resolve(__dirname, '..')
+    cwd: path.resolve(__dirname, '..'),
   });
 
   const elapsed = ((Date.now() - suiteStart) / 1000).toFixed(2);

@@ -1,0 +1,127 @@
+{
+  "version": 1,
+  "limits": {
+    "py_file": 400,
+    "js_file": 400,
+    "css_file": 500,
+    "py_func": 60
+  },
+  "file_lines": {
+    "frontend/src/components/candlestick_chart.js": 764,
+    "frontend/src/components/message_renderer.js": 757,
+    "frontend/src/components/quant_chart.js": 830,
+    "frontend/src/components/settings_modal.js": 814,
+    "frontend/src/styles/flow.css": 1017,
+    "frontend/src/styles/levels.css": 1814,
+    "frontend/src/styles/radar.css": 635,
+    "frontend/src/styles/watchlist.css": 1157,
+    "frontend/src/tabs/cockpit_view.js": 1290,
+    "frontend/src/tabs/flow_view.js": 1136,
+    "frontend/src/tabs/levels_view.js": 1452,
+    "frontend/src/tabs/radar_view.js": 553,
+    "frontend/src/tabs/watchlist_view.js": 1134,
+    "gateway/app/core/synthesis.py": 416,
+    "gateway/app/engine/gexdex/ibkr_provider.py": 581,
+    "gateway/app/engine/gexdex/tradingedge_provider.py": 799,
+    "gateway/app/engine/level_alert_monitor.py": 489,
+    "gateway/app/main.py": 470,
+    "gateway/app/mcp/server.py": 481,
+    "gateway/app/quant_levels/router.py": 635,
+    "gateway/app/routers/flow_aggregate.py": 504,
+    "gateway/app/tools/flow_tool.py": 435,
+    "scripts/protocol_graph.py": 1255
+  },
+  "function_lines": {
+    "gateway/app/core/flow_criteria.py::extract_session_notable_flow_db": 115,
+    "gateway/app/core/flow_criteria.py::extract_ticker_notable_flow": 97,
+    "gateway/app/core/momentum_kpis.py::compute_atm_iv_spread": 64,
+    "gateway/app/core/quote_feed.py::extract_extended_hours_quote": 77,
+    "gateway/app/engine/circuit_breaker.py::CircuitBreaker.call": 66,
+    "gateway/app/engine/gexdex/facade.py::GexDexService.get_summary": 101,
+    "gateway/app/engine/gexdex/facade.py::GexDexService.get_summary_sync": 92,
+    "gateway/app/engine/gexdex/ibkr_provider.py::_build_bsm_strike_distribution": 118,
+    "gateway/app/engine/gexdex/ibkr_provider.py::_fetch_ibkr_gateway_strike_distribution": 104,
+    "gateway/app/engine/gexdex/ibkr_provider.py::get_ibkr_strike_distribution": 194,
+    "gateway/app/engine/gexdex/tradingedge_provider.py::_generate_resilient_strike_distribution": 129,
+    "gateway/app/engine/gexdex/tradingedge_provider.py::calculate_metrics_from_raw": 192,
+    "gateway/app/engine/gexdex/tradingedge_provider.py::get_strike_distribution": 169,
+    "gateway/app/engine/level_alert_monitor.py::LevelAlertMonitor.check_proximity": 142,
+    "gateway/app/engine/level_alert_monitor.py::LevelAlertMonitor.dispatch_ntfy_alert": 65,
+    "gateway/app/mcp/server.py::handle_rpc_request": 219,
+    "gateway/app/quant_levels/candles_repository.py::_get_candles_bars": 70,
+    "gateway/app/quant_levels/macro_correlation.py::compute_macro_correlation": 115,
+    "gateway/app/quant_levels/move_conviction.py::compute_move_conviction": 239,
+    "gateway/app/quant_levels/router.py::get_quant_levels_data": 290,
+    "gateway/app/quant_levels/router.py::get_quant_levels_status": 74,
+    "gateway/app/routers/cockpit.py::_calculate_cockpit_metrics": 66,
+    "gateway/app/routers/cockpit.py::get_cockpit_full_payload": 122,
+    "gateway/app/routers/economic_events.py::get_macro_events_cards": 72,
+    "gateway/app/routers/flow_aggregate.py::_fetch_window_aggregates": 171,
+    "gateway/app/routers/flow_aggregate.py::get_flow_aggregate": 90,
+    "gateway/app/routers/flow_aggregate.py::get_flow_daily_tape": 70,
+    "gateway/app/routers/flow_aggregate.py::stream_flow_synthesis": 67,
+    "gateway/app/routers/flow_status.py::get_flow_status": 73,
+    "gateway/app/routers/market_overview.py::_fetch_ticker_candles": 132,
+    "gateway/app/routers/pipelines_router.py::get_pipelines_status": 131,
+    "gateway/app/routers/pipelines_router.py::trigger_pipeline_run": 97,
+    "gateway/app/routers/radar.py::get_unified_radar_table": 171,
+    "gateway/app/routers/scanner.py::get_confluence_scan_by_date": 129,
+    "gateway/app/routers/scanner.py::get_latest_confluence_scan": 164,
+    "gateway/app/routers/snapshot_status.py::get_snapshot_status": 103,
+    "gateway/app/routers/watchlists.py::add_ticker_to_watchlist": 63,
+    "gateway/app/tools/flow_tool.py::_format_single_flow_summary": 78,
+    "gateway/app/tools/flow_tool.py::format_market_wide_flow_summary": 100,
+    "gateway/app/tools/flow_tool.py::format_pure_flow_table": 72,
+    "gateway/app/tools/flow_tool.py::get_unusual_flow": 65,
+    "scripts/bump_version.py::update_all_files": 90,
+    "scripts/protocol_graph.py::_detect_worktree_context": 62,
+    "scripts/protocol_graph.py::cmd_audit": 75,
+    "scripts/protocol_graph.py::cmd_promote_prod": 112,
+    "scripts/protocol_graph.py::cmd_start": 63,
+    "scripts/protocol_graph.py::main": 75,
+    "scripts/push_fleet.py::run_fleet_push": 82,
+    "scripts/push_fleet.py::wait_for_tier_ci": 65
+  },
+  "boundary_violations": [
+    {
+      "file": "frontend/src/tabs/overview_view.js",
+      "rule": "tab-to-tab",
+      "target": "./levels_view.js"
+    },
+    {
+      "file": "frontend/src/tabs/overview_view.js",
+      "rule": "tab-to-tab",
+      "target": "./macro_view.js"
+    },
+    {
+      "file": "gateway/app/routers/flow_aggregate.py",
+      "rule": "router-to-router",
+      "target": "app.routers.flow_status"
+    },
+    {
+      "file": "gateway/app/routers/pipelines_router.py",
+      "rule": "router-to-router",
+      "target": "app.routers.snapshot_status"
+    },
+    {
+      "file": "gateway/app/routers/quant_levels_status.py",
+      "rule": "router-to-router",
+      "target": "app.quant_levels.router"
+    },
+    {
+      "file": "gateway/app/routers/radar.py",
+      "rule": "router-to-router",
+      "target": "app.routers.flow_status"
+    },
+    {
+      "file": "gateway/app/routers/scanner.py",
+      "rule": "router-to-router",
+      "target": "app.routers.flow_status"
+    },
+    {
+      "file": "gateway/app/routers/snapshot_status.py",
+      "rule": "router-to-router",
+      "target": "app.routers.flow_status"
+    }
+  ]
+}

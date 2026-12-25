@@ -1,6 +1,8 @@
 from pathlib import Path
 import pytest
 
+pytestmark = pytest.mark.host_only
+
 def test_reproduce_protocol_graph_has_container_guard():
     pg_test = (Path(__file__).parent / 'test_protocol_graph.py').read_text(encoding='utf-8')
     assert 'allow_module_level=True' in pg_test, (

@@ -5,6 +5,8 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.host_only
+
 
 FLEET_ROOT = Path(__file__).resolve().parents[3]
 MERGE_QUEUE_SCRIPT = FLEET_ROOT / "scripts" / "merge_queue.py"
