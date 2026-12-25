@@ -117,7 +117,7 @@ jobs:
 
           # Stamp immutable deploy build ID (YYYY-MM-DD-<short-sha>) into deployed copy only (no git commits)
           DEPLOY_VERSION="$(python3 -c "import json; print(json.load(open('version.json'))['version'])")"
-          DEPLOY_SHA="$(git rev-parse --short HEAD)"
+          DEPLOY_SHA="$(echo "${GITHUB_SHA}" | cut -c1-7)"
           DEPLOY_BUILD="$(date -u +%Y-%m-%d)-${DEPLOY_SHA}"
           DEPLOY_ENV_LABEL="Production"
           [ "$ENVIRONMENT" = "staging" ] && DEPLOY_ENV_LABEL="Staging"
