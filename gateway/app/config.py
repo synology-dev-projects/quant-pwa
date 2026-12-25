@@ -1,20 +1,25 @@
 import json
 import os
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 from dotenv import load_dotenv
 
 load_dotenv()
 
 
-def _load_version_metadata() -> dict:
-    """Reads version.json as Single Source of Truth for APP_VERSION and APP_BUILD."""
-    version_file = Path(__file__).resolve().parents[2] / "version.json"
-    try:
-        if version_file.exists():
-            return json.loads(version_file.read_text(encoding="utf-8"))
-    except Exception:
-        pass
+def _load_version_metadata(base_file: Optional[Path] = None) -> dict:
+    """Reads version.json from Docker (/app/version.json) or local repo root."""
+    resolved = (base_file or Path(__file__)).resolve()
+    candidates = [
+        resolved.parents[1] / "version.json",  # Docker: /app/app/config.py -> /app/version.json
+        resolved.parents[2] / "version.json",  # Local:  gateway/app/config.py -> version.json
+    ]
+    for version_file in candidates:
+        try:
+            if version_file.exists():
+                return json.loads(version_file.read_text(encoding="utf-8"))
+        except Exception:
+            continue
     return {}
 
 

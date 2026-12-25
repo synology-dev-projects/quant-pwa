@@ -114,6 +114,20 @@ jobs:
           cp version.json "$TARGET_PATH/"
           [ -d docs ] && cp -r docs "$TARGET_PATH/"
           [ -f .pre-commit-config.yaml ] && cp .pre-commit-config.yaml "$TARGET_PATH/"
+
+          # Stamp immutable deploy build ID (YYYY-MM-DD-<short-sha>) into deployed copy only (no git commits)
+          DEPLOY_VERSION="$(python3 -c "import json; print(json.load(open('version.json'))['version'])")"
+          DEPLOY_SHA="$(git rev-parse --short HEAD)"
+          DEPLOY_BUILD="$(date -u +%Y-%m-%d)-${DEPLOY_SHA}"
+          DEPLOY_ENV_LABEL="Production"
+          [ "$ENVIRONMENT" = "staging" ] && DEPLOY_ENV_LABEL="Staging"
+          echo "🏷️ Stamping deployed build: ${DEPLOY_VERSION} (${DEPLOY_BUILD}) [${DEPLOY_ENV_LABEL}]"
+          sed -i "s|export const CLIENT_VERSION = '[^']*';|export const CLIENT_VERSION = '${DEPLOY_VERSION}';|g" "$TARGET_PATH/frontend/src/components/settings_modal.js"
+          sed -i "s|export const CLIENT_BUILD = '[^']*';|export const CLIENT_BUILD = '${DEPLOY_BUILD}';|g" "$TARGET_PATH/frontend/src/components/settings_modal.js"
+          sed -i "s|const CACHE_NAME = 'quant-ai-[^']*';|const CACHE_NAME = 'quant-ai-${DEPLOY_VERSION}-${DEPLOY_SHA}';|g" "$TARGET_PATH/frontend/sw.js"
+          sed -i "s|id=\"appBuildVersion\">[^<]*</span>|id=\"appBuildVersion\">${DEPLOY_VERSION} (${DEPLOY_BUILD}) (${DEPLOY_ENV_LABEL})</span>|g" "$TARGET_PATH/frontend/index.html"
+          sed -i "s|styles\.css?v=[^\"]*|styles.css?v=${DEPLOY_VERSION}-${DEPLOY_SHA}|g" "$TARGET_PATH/frontend/index.html"
+          sed -i "s|src/app\.js?v=[^\"]*|src/app.js?v=${DEPLOY_VERSION}-${DEPLOY_SHA}|g" "$TARGET_PATH/frontend/index.html"
           
           echo "🔒 Setting permissions for user 1026 (rachardv)..."
           sudo chown -R 1026:100 "$TARGET_PATH"
@@ -124,6 +138,8 @@ jobs:
           echo "🔒 Generating secure .env file at $ENV_FILE..."
           
           echo "CONTAINER_PREFIX=${CONTAINER_PREFIX}" > "$ENV_FILE"
+          echo "APP_VERSION=${DEPLOY_VERSION}" >> "$ENV_FILE"
+          echo "APP_BUILD=${DEPLOY_BUILD}" >> "$ENV_FILE"
           echo "GATEWAY_PORT=8000" >> "$ENV_FILE"
           echo "FRONTEND_PORT=${FRONTEND_PORT}" >> "$ENV_FILE"
           echo "POSTGRES_PORT=${POSTGRES_PORT}" >> "$ENV_FILE"

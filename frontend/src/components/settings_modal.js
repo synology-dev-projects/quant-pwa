@@ -151,14 +151,13 @@ export class SettingsModal {
         ));
         const label = isStaging ? '(Staging)' : '(Production)';
 
-        if (this.appBuildVersion) {
-          const serverBuild = data.build || CLIENT_BUILD;
+        const serverBuild = (data.build && data.build !== 'unknown') ? data.build : CLIENT_BUILD;
         if (this.appBuildVersion) {
           this.appBuildVersion.textContent = `${CLIENT_VERSION} (${CLIENT_BUILD}) ${label}`;
         }
-        }
 
-        if (serverVersion === CLIENT_VERSION) {
+        const isUpToDate = (serverVersion === CLIENT_VERSION) && (serverBuild === CLIENT_BUILD);
+        if (isUpToDate) {
           if (this.syncStatusText) {
             this.syncStatusText.textContent = `Synchronized (${CLIENT_VERSION})`;
           }
@@ -171,13 +170,14 @@ export class SettingsModal {
             this.manualResyncLink.style.display = 'block';
           }
         } else {
+          const nextLabel = (serverVersion !== CLIENT_VERSION) ? serverVersion : `${serverVersion} · ${serverBuild}`;
           if (this.syncStatusText) {
-            this.syncStatusText.textContent = `Update Available (${serverVersion})`;
+            this.syncStatusText.textContent = `Update Available (${nextLabel})`;
           }
           if (this.forceUpdateBtn) {
             this.forceUpdateBtn.disabled = false;
             this.forceUpdateBtn.className = 'btn btn-danger btn-pulse';
-            this.forceUpdateBtn.innerHTML = `⚡ Update Available (${serverVersion}) · Tap to Sync`;
+            this.forceUpdateBtn.innerHTML = `⚡ Update Available (${nextLabel}) · Tap to Sync`;
           }
           if (this.manualResyncLink) {
             this.manualResyncLink.style.display = 'none';
