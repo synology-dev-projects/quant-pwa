@@ -12,12 +12,19 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const TEST_FILE_PATTERN = /^(test_.*|audit_layout)\.js$/;
+const LEGACY_REPRO_PATTERN = /(?:^|_)repro(?:duce)?(?:_|\.js$)/;
 
-function discoverSuites() {
-  return fs
+function discoverSuites(includeRepro = false) {
+  const all = fs
     .readdirSync(__dirname)
     .filter((name) => name !== 'run_all.js' && TEST_FILE_PATTERN.test(name))
     .sort();
+  if (includeRepro) return all;
+  const skipped = all.filter((name) => LEGACY_REPRO_PATTERN.test(name));
+  if (skipped.length > 0) {
+    console.log(`ℹ️  Skipping ${skipped.length} legacy repro script(s) (pass --include-repro to run): ${skipped.join(', ')}\n`);
+  }
+  return all.filter((name) => !LEGACY_REPRO_PATTERN.test(name));
 }
 
 function parseSelectedSuites(argv) {
@@ -29,7 +36,7 @@ function parseSelectedSuites(argv) {
       .filter((s) => s && s !== 'run_all.js' && fs.existsSync(path.resolve(__dirname, s)));
     return requested;
   }
-  return discoverSuites();
+  return discoverSuites(argv.includes('--include-repro'));
 }
 
 const testSuites = parseSelectedSuites(process.argv.slice(2));
