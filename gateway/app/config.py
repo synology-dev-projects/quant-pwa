@@ -28,8 +28,8 @@ _VERSION_META = _load_version_metadata()
 
 class Settings:
     # Application & Environment Metadata
-    APP_VERSION: str = os.getenv("APP_VERSION", _VERSION_META.get("version", "v0.0.0"))
-    APP_BUILD: str = os.getenv("APP_BUILD", _VERSION_META.get("build", "unknown"))
+    APP_VERSION: str = os.getenv("APP_VERSION") or _VERSION_META.get("version", "v0.0.0")
+    APP_BUILD: str = os.getenv("APP_BUILD") or _VERSION_META.get("build", "unknown")
     ENVIRONMENT: str = os.getenv("ENVIRONMENT", "production")
 
     # Security & Passcode / Session Auth (fail-closed: no hardcoded demo defaults)

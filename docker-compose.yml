@@ -35,6 +35,9 @@ services:
     restart: unless-stopped
     command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/common_lib"]
     environment:
+      - APP_VERSION=${APP_VERSION:-}
+      - APP_BUILD=${APP_BUILD:-}
+      - ENVIRONMENT=${ENVIRONMENT:-production}
       - APP_PASSCODE=${APP_PASSCODE:-quant-secret-2026}
       - GEMINI_API_KEY=${GEMINI_API_KEY}
       - DEFAULT_GEMINI_MODEL=${DEFAULT_GEMINI_MODEL:-gemini-3.5-flash-lite}
