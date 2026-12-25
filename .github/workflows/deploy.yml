@@ -233,10 +233,9 @@ jobs:
           fi
           
           echo "🧪 Running containerized import & contract pytest gate..."
-          docker run --rm \
+          docker compose ${{ env.COMPOSE_PROFILE_CMD }} run --rm --no-deps \
             -e ENVIRONMENT=test \
-            -v "${{ env.DEPLOY_DIR }}/version.json:/app/version.json:ro" \
-            "quant-gateway-${{ env.CONTAINER_PREFIX }}:latest" \
+            quant-gateway \
             sh -c 'python -c "from app.main import app; print(\"Import OK:\", len(app.routes), \"routes\")" && python -m pytest tests/test_reproduce_docker_version_path.py tests/test_security_config.py tests/test_refactor_characterization.py tests/test_momentum_kpis.py -q --tb=short --maxfail=3'
 
           echo "✅ Stage 3 Docker Build & Containerized Pytest Gate Complete!"
