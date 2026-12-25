@@ -108,7 +108,13 @@ def test_cockpit_data_contains_both_tradingedge_and_ibkr_gex(auth_header):
 
 def test_cockpit_data_post_contains_both_sources(auth_header):
     """Verify POST /api/cockpit/data also returns both gex and ibkr_gex."""
-    response = client.post("/api/cockpit/data", json={"ticker": "QQQ"}, headers=auth_header)
+    with patch("app.engine.gexdex.tradingedge_provider.fetch_raw_data_for_ticker", return_value=_mock_te_raw("QQQ", 500.0)), \
+         patch("app.engine.gexdex.facade.fetch_raw_data_for_ticker", return_value=_mock_te_raw("QQQ", 500.0)), \
+         patch("app.engine.gexdex.ibkr_provider._load_ibkr_chain_cache", return_value=(None, None)), \
+         patch("app.engine.gexdex.ibkr_provider._fetch_ibkr_gateway_strike_distribution", return_value=(None, "offline")), \
+         patch("app.routers.cockpit._fetch_postgres_flow_sync", return_value=__import__("pandas").DataFrame()), \
+         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value=_mock_cboe_chain()):
+        response = client.post("/api/cockpit/data", json={"ticker": "QQQ"}, headers=auth_header)
     assert response.status_code == 200
     data = response.json()
     assert "gex" in data
