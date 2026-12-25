@@ -162,9 +162,9 @@ async def test_gexdex_service_get_summary_in_process():
 
     mock_dist = MagicMock()
     mock_dist.model_dump.return_value = {"strikes": []}
-    with patch("app.engine.service.get_gexdex_data", return_value={"AAPL": mock_metrics}), \
-         patch("app.engine.service.get_strike_distribution", return_value=mock_dist), \
-         patch("app.engine.service.render_gexdex_chart_image", return_value=b"PNG_BYTES"):
+    with patch("app.engine.gexdex.facade.get_gexdex_data", return_value={"AAPL": mock_metrics}), \
+         patch("app.engine.gexdex.facade.get_strike_distribution", return_value=mock_dist), \
+         patch("app.engine.gexdex.facade.render_gexdex_chart_image", return_value=b"PNG_BYTES"):
 
         summary = await service.get_summary("AAPL", force_refresh=True)
 
@@ -184,7 +184,7 @@ async def test_gexdex_service_get_chart_image_in_process():
     """Verifies in-process get_chart_image execution."""
     service = GexDexService()
 
-    with patch("app.engine.service.render_gexdex_chart_image", return_value=b"\x89PNG\r\n\x1a\nfakeimage"):
+    with patch("app.engine.gexdex.facade.render_gexdex_chart_image", return_value=b"\x89PNG\r\n\x1a\nfakeimage"):
         img_bytes = await service.get_chart_image("AAPL", format="png", force_refresh=True)
         assert img_bytes.startswith(b"\x89PNG")
 

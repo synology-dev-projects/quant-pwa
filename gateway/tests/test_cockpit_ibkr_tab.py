@@ -69,8 +69,11 @@ def test_get_ibkr_strike_distribution_schema():
 
 def test_cockpit_data_contains_both_tradingedge_and_ibkr_gex(auth_header):
     """Verify /api/cockpit/data returns both gex (TradingEdge) and ibkr_gex (IBKR) with matching schemas."""
-    with patch("app.engine.service.fetch_raw_data_for_ticker", return_value=_mock_te_raw("NVDA", 217.5)), \
+    with patch("app.engine.gexdex.tradingedge_provider.fetch_raw_data_for_ticker", return_value=_mock_te_raw("NVDA", 217.5)), \
+         patch("app.engine.gexdex.facade.fetch_raw_data_for_ticker", return_value=_mock_te_raw("NVDA", 217.5)), \
          patch("app.engine.service._IBKR_STRIKE_CACHE", {}), \
+         patch("app.routers.cockpit._fetch_postgres_flow_sync", return_value=__import__("pandas").DataFrame()), \
+         patch("app.engine.gexdex.ibkr_provider._load_ibkr_chain_cache", return_value=(None, None)), \
          patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value=_mock_cboe_chain()):
         response = client.get("/api/cockpit/data?ticker=NVDA", headers=auth_header)
     assert response.status_code == 200
