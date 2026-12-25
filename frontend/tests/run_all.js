@@ -1,7 +1,8 @@
 /**
  * frontend/tests/run_all.js
- * Auto-discovering runner for all frontend DOM, component, and layout test suites.
- * Supports optional `--files a.js,b.js` to run a targeted slice in Tier 1 pre-commit.
+ * Auto-discovering runner for ALL frontend DOM, component, and layout test suites.
+ * Supports optional `--files a.js,b.js` for targeted Tier 1 pre-commit runs.
+ * Runs all suites to completion before exiting so CI reports every failure in one pass.
  */
 import { spawnSync } from 'child_process';
 import fs from 'fs';
@@ -12,31 +13,23 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const TEST_FILE_PATTERN = /^(test_.*|audit_layout)\.js$/;
-const LEGACY_REPRO_PATTERN = /(?:^|_)repro(?:duce)?(?:_|\.js$)/;
 
-function discoverSuites(includeRepro = false) {
-  const all = fs
+function discoverSuites() {
+  return fs
     .readdirSync(__dirname)
     .filter((name) => name !== 'run_all.js' && TEST_FILE_PATTERN.test(name))
     .sort();
-  if (includeRepro) return all;
-  const skipped = all.filter((name) => LEGACY_REPRO_PATTERN.test(name));
-  if (skipped.length > 0) {
-    console.log(`ℹ️  Skipping ${skipped.length} legacy repro script(s) (pass --include-repro to run): ${skipped.join(', ')}\n`);
-  }
-  return all.filter((name) => !LEGACY_REPRO_PATTERN.test(name));
 }
 
 function parseSelectedSuites(argv) {
   const filesIdx = argv.indexOf('--files');
   if (filesIdx !== -1 && argv[filesIdx + 1]) {
-    const requested = argv[filesIdx + 1]
+    return argv[filesIdx + 1]
       .split(',')
       .map((s) => path.basename(s.trim()))
       .filter((s) => s && s !== 'run_all.js' && fs.existsSync(path.resolve(__dirname, s)));
-    return requested;
   }
-  return discoverSuites(argv.includes('--include-repro'));
+  return discoverSuites();
 }
 
 const testSuites = parseSelectedSuites(process.argv.slice(2));

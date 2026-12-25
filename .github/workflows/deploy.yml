@@ -32,13 +32,20 @@ jobs:
         run: |
           PY_BIN=$(command -v python3 || command -v python)
 
-          echo "🔍 [1/3] Running Version Parity Check..."
+          echo "🔍 [1/4] Running Version Parity Check..."
           "$PY_BIN" scripts/bump_version.py --check
 
-          echo "🏛️ [2/3] Running Architecture Lint & Anti-Bloat Ratchet..."
+          echo "🏛️ [2/4] Running Architecture Lint & Anti-Bloat Ratchet..."
           "$PY_BIN" scripts/arch_lint.py --repo . --no-external
 
-          echo "🎨 [3/3] Running Frontend DOM Test Suites..."
+          echo "🧹 [3/4] Guarding against stray duplicate tests in tests/..."
+          if [ -d tests ] && [ -n "$(find tests -maxdepth 1 -type f \( -name 'test_*' -o -name '*.js' \) 2>/dev/null)" ]; then
+            echo "❌ Stray test files found in quant-pwa/tests/! Move to frontend/tests/ or gateway/tests/."
+            ls -la tests/
+            exit 1
+          fi
+
+          echo "🎨 [4/4] Running Frontend DOM Test Suites..."
           NODE_BIN="node"
           for candidate in \
             /opt/hostedtoolcache/node/*/x64/bin/node \
@@ -104,17 +111,24 @@ jobs:
           echo "COMPOSE_PROFILE_CMD=$COMPOSE_PROFILE_CMD" >> $GITHUB_ENV
           echo "ENVIRONMENT=$ENVIRONMENT" >> $GITHUB_ENV
           
-          # 2. Sync Project Files to NAS Target Directory
+          # 2. Sync Project Files to NAS Target Directory (preserve layer cache timestamps)
           echo "📂 Syncing project files to: $TARGET_PATH"
           mkdir -p "$TARGET_PATH"
-          rm -rf "$TARGET_PATH"/*
-          
-          cp -r frontend "$TARGET_PATH/"
-          cp -r gateway "$TARGET_PATH/"
-          cp -r scripts "$TARGET_PATH/"
+          if command -v rsync >/dev/null 2>&1; then
+            rsync -a --delete --exclude='.env' frontend/ "$TARGET_PATH/frontend/"
+            rsync -a --delete --exclude='.venv' --exclude='__pycache__' --exclude='.pytest_cache' gateway/ "$TARGET_PATH/gateway/"
+            rsync -a --delete scripts/ "$TARGET_PATH/scripts/"
+            [ -d docs ] && rsync -a --delete docs/ "$TARGET_PATH/docs/"
+            [ -d tests ] && rsync -a --delete tests/ "$TARGET_PATH/tests/" || rm -rf "$TARGET_PATH/tests"
+          else
+            rm -rf "$TARGET_PATH/frontend" "$TARGET_PATH/gateway" "$TARGET_PATH/scripts" "$TARGET_PATH/docs" "$TARGET_PATH/tests"
+            cp -r frontend "$TARGET_PATH/"
+            cp -r gateway "$TARGET_PATH/"
+            cp -r scripts "$TARGET_PATH/"
+            [ -d docs ] && cp -r docs "$TARGET_PATH/"
+          fi
           cp docker-compose.yml "$TARGET_PATH/"
           cp version.json "$TARGET_PATH/"
-          [ -d docs ] && cp -r docs "$TARGET_PATH/"
           [ -f .pre-commit-config.yaml ] && cp .pre-commit-config.yaml "$TARGET_PATH/"
 
           # Stamp immutable deploy build ID (YYYY-MM-DD-<short-sha>) into deployed copy only (no git commits)
@@ -183,14 +197,75 @@ jobs:
           echo "✅ Stage 2 Synology Deployment Directory & Secrets Prepared Successfully!"
 
       # ========================================================================
-      # STAGE 3: Docker Build & Containerized Pytest Gate
+      # STAGE 3: Docker Build & Containerized Pytest Gate (zero teardown on fail)
       # ========================================================================
       - name: "Stage 3: Docker Build & Containerized Pytest Gate"
         run: |
           cd "${{ env.DEPLOY_DIR }}"
-          # Clean Up Ephemeral Develop Container early on Master Deploy to free NAS compute
+
+          echo "🏷️ Preserving existing images as rollback candidates..."
+          docker tag "quant-gateway-${{ env.CONTAINER_PREFIX }}:latest" "quant-gateway-${{ env.CONTAINER_PREFIX }}:rollback" 2>/dev/null || true
+          docker tag "quant-frontend-${{ env.CONTAINER_PREFIX }}:latest" "quant-frontend-${{ env.CONTAINER_PREFIX }}:rollback" 2>/dev/null || true
+
           if [ "${{ github.ref_name }}" == "master" ]; then
-            echo "🧹 Master deploy detected: Pre-emptively tearing down old develop containers to free Synology NAS compute..."
+            echo "🐳 Pulling latest Cloudflare Tunnel image for production..."
+            docker pull cloudflare/cloudflared:latest || true
+          fi
+
+          # Detect frontend-only commits on push (always build gateway if image missing or on master/dispatch)
+          FRONTEND_ONLY=false
+          if [ "${{ github.event_name }}" == "push" ] && [ "${{ github.ref_name }}" != "master" ] \
+             && docker image inspect "quant-gateway-${{ env.CONTAINER_PREFIX }}:latest" >/dev/null 2>&1; then
+            CHANGED="$(git -C "${{ github.workspace }}" diff --name-only "${{ github.event.before }}" "${{ github.sha }}" 2>/dev/null || true)"
+            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '^frontend/'; then
+              FRONTEND_ONLY=true
+            fi
+          fi
+
+          export DOCKER_BUILDKIT=1
+          export COMPOSE_DOCKER_CLI_BUILD=1
+          BUILD_SERVICES=""
+          if [ "$FRONTEND_ONLY" = true ]; then
+            echo "⚡ Frontend-only commit detected — rebuilding quant-frontend only (Stage 1 already ran full JS suite)."
+            BUILD_SERVICES="quant-frontend"
+          fi
+
+          echo "🏗️ Building Docker images in parallel with BuildKit layer caching..."
+          BUILD_SUCCESS=false
+          for i in 1 2 3; do
+            echo "🏗️ Building Docker images (attempt $i/3)..."
+            if docker compose build --parallel --build-arg BUILDKIT_INLINE_CACHE=1 $BUILD_SERVICES; then
+              BUILD_SUCCESS=true
+              break
+            fi
+            echo "⚠️ Docker build attempt $i failed (likely transient DNS/network timeout). Retrying in 5s..."
+            sleep 5
+          done
+          if [ "$BUILD_SUCCESS" != true ]; then
+            echo "❌ Docker compose build failed after 3 attempts. Running containers left untouched!"
+            exit 1
+          fi
+
+          if [ "$FRONTEND_ONLY" != true ]; then
+            echo "🧪 Running full containerized gateway pytest gate (excluding integration & host_only)..."
+            docker compose ${{ env.COMPOSE_PROFILE_CMD }} run --rm --no-deps \
+              -e ENVIRONMENT=test \
+              quant-gateway \
+              sh -c 'python -c "from app.main import app; print(\"Import OK:\", len(app.routes), \"routes\")" && python -m pytest tests/ -m "not integration and not host_only" -q --tb=short --maxfail=3'
+          fi
+
+          echo "✅ Stage 3 Docker Build & Containerized Pytest Gate Complete!"
+
+      # ========================================================================
+      # STAGE 4: Launch Containers & Execute Live Smoke Probes
+      # ========================================================================
+      - name: "Stage 4: Launch Containers & Execute Live Smoke Probes"
+        run: |
+          cd "${{ env.DEPLOY_DIR }}"
+
+          # Clean Up Ephemeral Develop Container only after Stage 3 build & tests pass
+          if [ "${{ github.ref_name }}" == "master" ]; then
+            echo "🧹 Master deploy verified: Tearing down old develop containers to free Synology NAS compute..."
             docker rm -f quant-db-dev quant-gateway-dev quant-frontend-dev quant-cloudflared-dev 2>/dev/null || true
             DEV_DIR="/volume2/homes/rachardv/git-repos/develop2/quant-pwa"
             if [ -d "$DEV_DIR" ]; then
@@ -201,53 +276,9 @@ jobs:
             echo "✨ Ephemeral develop containers cleanly removed."
           fi
 
-          echo "🐳 Force-removing any conflicting containers for prefix ${{ env.CONTAINER_PREFIX }}..."
+          echo "🐳 Replacing containers for prefix ${{ env.CONTAINER_PREFIX }}..."
           docker rm -f quant-db-${{ env.CONTAINER_PREFIX }} quant-gateway-${{ env.CONTAINER_PREFIX }} quant-frontend-${{ env.CONTAINER_PREFIX }} quant-cloudflared-${{ env.CONTAINER_PREFIX }} 2>/dev/null || true
-          
-          echo "🐳 Pre-cleaning Docker Compose stack (${{ env.COMPOSE_PROJECT_NAME }})..."
           docker compose down --remove-orphans || true
-          
-          echo "🏷️ Preserving existing images as rollback candidates..."
-          docker tag "quant-gateway-${{ env.CONTAINER_PREFIX }}:latest" "quant-gateway-${{ env.CONTAINER_PREFIX }}:rollback" 2>/dev/null || true
-          docker tag "quant-frontend-${{ env.CONTAINER_PREFIX }}:latest" "quant-frontend-${{ env.CONTAINER_PREFIX }}:rollback" 2>/dev/null || true
-
-          if [ "${{ github.ref_name }}" == "master" ]; then
-            echo "🐳 Pulling latest Cloudflare Tunnel image for production..."
-            docker pull cloudflare/cloudflared:latest || true
-          fi
-
-          export DOCKER_BUILDKIT=1
-          export COMPOSE_DOCKER_CLI_BUILD=1
-          echo "🏗️ Building Docker images with BuildKit layer caching..."
-          BUILD_SUCCESS=false
-          for i in 1 2 3; do
-            echo "🏗️ Building Docker images (attempt $i/3)..."
-            if docker compose build --build-arg BUILDKIT_INLINE_CACHE=1; then
-              BUILD_SUCCESS=true
-              break
-            fi
-            echo "⚠️ Docker build attempt $i failed (likely transient DNS/network timeout). Retrying in 5s..."
-            sleep 5
-          done
-          if [ "$BUILD_SUCCESS" != true ]; then
-            echo "❌ Docker compose build failed after 3 attempts."
-            exit 1
-          fi
-          
-          echo "🧪 Running full containerized gateway pytest gate (excluding integration & host_only)..."
-          docker compose ${{ env.COMPOSE_PROFILE_CMD }} run --rm --no-deps \
-            -e ENVIRONMENT=test \
-            quant-gateway \
-            sh -c 'python -c "from app.main import app; print(\"Import OK:\", len(app.routes), \"routes\")" && python -m pytest tests/ -m "not integration and not host_only" -q --tb=short --maxfail=3'
-
-          echo "✅ Stage 3 Docker Build & Containerized Pytest Gate Complete!"
-
-      # ========================================================================
-      # STAGE 4: Launch Containers & Execute Live Smoke Probes
-      # ========================================================================
-      - name: "Stage 4: Launch Containers & Execute Live Smoke Probes"
-        run: |
-          cd "${{ env.DEPLOY_DIR }}"
 
           trigger_rollback() {
             local REASON="$1"
