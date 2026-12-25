@@ -52,11 +52,12 @@ console.log('==================================================================\
 
 const startTime = Date.now();
 let passedCount = 0;
+const failedSuites = [];
 
 for (const suite of testSuites) {
   const suitePath = path.resolve(__dirname, suite);
   const suiteStart = Date.now();
-  console.log(`▶ [${passedCount + 1}/${testSuites.length}] Executing: ${suite}...`);
+  console.log(`▶ [${passedCount + failedSuites.length + 1}/${testSuites.length}] Executing: ${suite}...`);
 
   const res = spawnSync(process.execPath, [suitePath], {
     stdio: 'inherit',
@@ -66,8 +67,9 @@ for (const suite of testSuites) {
   const elapsed = ((Date.now() - suiteStart) / 1000).toFixed(2);
 
   if (res.status !== 0) {
-    console.error(`\n❌ FAILED: ${suite} (exit code ${res.status}) in ${elapsed}s`);
-    process.exit(res.status || 1);
+    console.error(`\n❌ FAILED: ${suite} (exit code ${res.status}) in ${elapsed}s\n`);
+    failedSuites.push(suite);
+    continue;
   }
 
   console.log(`✓ PASSED: ${suite} (${elapsed}s)\n`);
@@ -76,5 +78,13 @@ for (const suite of testSuites) {
 
 const totalDuration = ((Date.now() - startTime) / 1000).toFixed(2);
 console.log('==================================================================');
+if (failedSuites.length > 0) {
+  console.error(`  ${passedCount}/${testSuites.length} PASSED, ${failedSuites.length} FAILED IN ${totalDuration}s:`);
+  for (const f of failedSuites) {
+    console.error(`    - ${f}`);
+  }
+  console.log('==================================================================');
+  process.exit(1);
+}
 console.log(`  ALL ${passedCount}/${testSuites.length} TEST SUITES PASSED CLEANLY IN ${totalDuration}s!`);
 console.log('==================================================================');
