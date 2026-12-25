@@ -3,8 +3,15 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+import pytest
 
-PWA_ROOT = Path(__file__).resolve().parents[2]
+pytestmark = pytest.mark.host_only
+
+_parents = Path(__file__).resolve().parents
+if len(_parents) <= 2 or not (_parents[2] / "scripts" / "protocol_graph.py").exists():
+    pytest.skip("scripts/protocol_graph.py not present in container environment", allow_module_level=True)
+
+PWA_ROOT = _parents[2]
 SCRIPT = PWA_ROOT / "scripts" / "protocol_graph.py"
 sys.path.insert(0, str(PWA_ROOT / "scripts"))
 

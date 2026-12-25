@@ -32,9 +32,9 @@ def test_offhours_prefers_db_cache_over_live_ibkr():
     mock_ibkr_live = MagicMock()
 
     with patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}), \
-         patch("app.engine.service._is_rth_options_open", return_value=False), \
-         patch("app.engine.service._load_ibkr_chain_cache", return_value=(_sample_cached_df(), 598.0)), \
-         patch("app.engine.service._fetch_ibkr_gateway_strike_distribution", mock_ibkr_live):
+         patch("app.engine.gexdex.ibkr_provider._is_rth_options_open", return_value=False), \
+         patch("app.engine.gexdex.ibkr_provider._load_ibkr_chain_cache", return_value=(_sample_cached_df(), 598.0)), \
+         patch("app.engine.gexdex.ibkr_provider._fetch_ibkr_gateway_strike_distribution", mock_ibkr_live):
         res = get_ibkr_strike_distribution("SPY", max_dte=60, strike_range=25, force_refresh=False, spot_hint=602.0)
 
     assert res.error_code is None
@@ -49,14 +49,14 @@ def test_rth_uses_live_ibkr_first():
     fake_live = MagicMock(error_code=None, strikes=[MagicMock()], spot_price=600.0)
 
     with patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}), \
-         patch("app.engine.service._is_rth_options_open", return_value=True), \
-         patch("app.engine.service._fetch_ibkr_gateway_strike_distribution", return_value=(fake_live, None)) as mock_live, \
-         patch("app.engine.service._load_ibkr_chain_cache") as mock_db:
+         patch("app.engine.gexdex.ibkr_provider._is_rth_options_open", return_value=True), \
+         patch("app.engine.gexdex.ibkr_provider._fetch_ibkr_gateway_strike_distribution", return_value=(fake_live, None)) as mock_live, \
+         patch("app.engine.gexdex.ibkr_provider._load_ibkr_chain_cache", return_value=(None, None)) as mock_db:
         res = get_ibkr_strike_distribution("SPY", max_dte=60, strike_range=25, force_refresh=False)
 
     assert res is fake_live
-    assert mock_live.called
-    assert not mock_db.called
+    assert mock_live.called, "RTH must fetch live IBKR Gateway when DB cache is empty"
+    assert mock_db.called, "RTH SWR checks DB cache before hitting live IBKR Gateway"
 
 
 def test_warmer_window_and_once_per_day_guard():

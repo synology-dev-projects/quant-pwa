@@ -5,9 +5,9 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const htmlPath = path.join(__dirname, '../frontend/index.html');
-const cssPath = path.join(__dirname, '../frontend/styles.css');
-const jsPath = path.join(__dirname, '../frontend/src/components/settings_modal.js');
+const htmlPath = path.join(__dirname, '../index.html');
+const cssPath = path.join(__dirname, '../styles.css');
+const jsPath = path.join(__dirname, '../src/components/settings_modal.js');
 
 const html = fs.readFileSync(htmlPath, 'utf8');
 const css = fs.readFileSync(cssPath, 'utf8');

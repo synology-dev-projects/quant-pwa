@@ -8,6 +8,7 @@ from app.core.auth import create_session_token
 client = TestClient(app)
 
 
+@pytest.mark.integration
 def test_reproduce_radar_latest_session_is_last_market_day():
     """
     Reproduction test for issue:

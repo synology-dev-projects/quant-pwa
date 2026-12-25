@@ -31,8 +31,10 @@ def test_reproduce_version_registry_is_at_target_version():
             f"FastAPI settings stale! Expected '{expected_version}', but settings.APP_VERSION is '{settings.APP_VERSION}'."
         )
         if hasattr(settings, "APP_BUILD") and expected_build:
-            assert settings.APP_BUILD == expected_build, (
-                f"FastAPI APP_BUILD stale! Expected '{expected_build}', but settings.APP_BUILD is '{settings.APP_BUILD}'."
+            import os
+            expected_effective_build = os.getenv("APP_BUILD") or expected_build
+            assert settings.APP_BUILD == expected_effective_build, (
+                f"FastAPI APP_BUILD stale! Expected '{expected_effective_build}', but settings.APP_BUILD is '{settings.APP_BUILD}'."
             )
     else:
         assert bool(settings.APP_VERSION), "settings.APP_VERSION must not be empty"

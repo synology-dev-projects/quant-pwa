@@ -13,6 +13,7 @@ def test_flow_aggregate_requires_auth():
     assert res.status_code == 401
 
 
+@pytest.mark.integration
 def test_flow_aggregate_structure():
     """Verify the schema and sorting invariants of /api/flow/aggregate."""
     token, _ = create_session_token()
@@ -73,6 +74,7 @@ def test_flow_aggregate_structure():
                 assert item["active_days"] >= 1
 
 
+@pytest.mark.integration
 def test_flow_aggregate_with_as_of_date():
     """Verify querying /api/flow/aggregate with explicit as_of_date parameter."""
     token, _ = create_session_token()

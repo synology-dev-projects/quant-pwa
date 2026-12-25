@@ -75,7 +75,7 @@ def test_reproduce_delta_chart_distribution_has_live_dex():
     }
 
     from unittest.mock import patch
-    with patch("app.engine.service.fetch_raw_data_for_ticker", return_value=sample_raw_data):
+    with patch("app.engine.gexdex.tradingedge_provider.fetch_raw_data_for_ticker", return_value=sample_raw_data):
         dist = get_strike_distribution("NVDA", force_refresh=True)
         assert dist.ticker == "NVDA"
         assert len(dist.strikes) == 1

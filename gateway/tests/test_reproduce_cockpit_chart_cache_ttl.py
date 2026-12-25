@@ -30,9 +30,9 @@ def test_raw_cache_expires_after_fifteen_minutes():
     # Pre-populate cache at 901 seconds ago (older than 15 minutes)
     _RAW_CACHE[cache_key] = (now_ts - 901.0, {"spot_price": 32.50, "mock": "stale"})
 
-    with patch("app.engine.service.extract_raw_data") as mock_extract, \
-         patch("app.engine.service.get_shared_config") as mock_conf, \
-         patch("app.engine.service.get_shared_session") as mock_sess:
+    with patch("app.engine.gexdex.tradingedge_provider.extract_raw_data") as mock_extract, \
+         patch("app.engine.gexdex.tradingedge_provider.get_shared_config") as mock_conf, \
+         patch("app.engine.gexdex.tradingedge_provider.get_shared_session") as mock_sess:
         mock_conf.return_value = MagicMock()
         mock_sess.return_value = MagicMock()
         mock_extract.return_value = {"spot_price": 35.00, "mock": "fresh"}
@@ -55,9 +55,9 @@ def test_raw_cache_force_refresh_bypasses_cache():
     # Pre-populate cache 60s ago (fresh under 15m)
     _RAW_CACHE[cache_key] = (now_ts - 60.0, {"spot_price": 32.50, "mock": "cached"})
 
-    with patch("app.engine.service.extract_raw_data") as mock_extract, \
-         patch("app.engine.service.get_shared_config") as mock_conf, \
-         patch("app.engine.service.get_shared_session") as mock_sess:
+    with patch("app.engine.gexdex.tradingedge_provider.extract_raw_data") as mock_extract, \
+         patch("app.engine.gexdex.tradingedge_provider.get_shared_config") as mock_conf, \
+         patch("app.engine.gexdex.tradingedge_provider.get_shared_session") as mock_sess:
         mock_conf.return_value = MagicMock()
         mock_sess.return_value = MagicMock()
         mock_extract.return_value = {"spot_price": 36.20, "mock": "fresh_force"}
@@ -81,9 +81,9 @@ def test_chart_cache_force_refresh_bypasses_cache():
     # Pre-populate chart cache 60s ago
     _CHART_CACHE[cache_key] = (now_ts - 60.0, b"OLD_CHART_BYTES")
 
-    with patch("app.engine.service.fetch_raw_data_for_ticker") as mock_fetch, \
-         patch("app.engine.service.convert_raw_to_df") as mock_conv, \
-         patch("app.engine.service.generate_gexdex_chart") as mock_gen:
+    with patch("app.engine.gexdex.tradingedge_provider.fetch_raw_data_for_ticker") as mock_fetch, \
+         patch("app.engine.gexdex.tradingedge_provider.convert_raw_to_df") as mock_conv, \
+         patch("app.engine.gexdex.tradingedge_provider.generate_gexdex_chart") as mock_gen:
         import pandas as pd
         mock_fetch.return_value = {"spot_price": 35.00}
         mock_conv.return_value = pd.DataFrame([{"strike": 35.0}])

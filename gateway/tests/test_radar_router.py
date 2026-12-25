@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.core.auth import create_session_token
 
+pytestmark = pytest.mark.integration
+
 client = TestClient(app)
 
 

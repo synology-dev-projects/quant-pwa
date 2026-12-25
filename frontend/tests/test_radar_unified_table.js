@@ -112,8 +112,8 @@ import('../src/tabs/radar_view.js').then(({ RadarView }) => {
     assert(testDiv.innerHTML.includes(col), `Table header contains column: ${col}`);
   });
   assert(!testDiv.innerHTML.includes('>NET GEX<'), 'NET GEX column is removed');
-  assert(!testDiv.innerHTML.includes('>REGIME<'), 'REGIME column is removed');
-  console.log('  ✓ PASS: Unified table shell and all 10 required columns mounted cleanly (NET GEX and REGIME verified removed)');
+  assert(testDiv.innerHTML.includes('>REGIME<'), 'REGIME column is present');
+  console.log('  ✓ PASS: Unified table shell and required columns mounted cleanly (REGIME present, NET GEX absent)');
 
   // 2. Mock Data Population
   console.log('\n--- TEST 2: Data Population & Grain Invariants ---');

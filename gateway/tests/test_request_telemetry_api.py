@@ -5,6 +5,7 @@ import pytest
 from app.main import app
 from app.core.auth import create_session_token
 from app.engine import service
+from app.engine.gexdex import ibkr_provider
 from app.engine.service import StrikeDistributionResponse
 from common_lib.utility.request_telemetry import get_telemetry_store
 
@@ -13,12 +14,15 @@ client = TestClient(app)
 
 @pytest.fixture(autouse=True)
 def reset_telemetry_and_cache():
-    store = get_telemetry_store()
+    from common_lib.utility.request_telemetry import get_telemetry_store as _get_store
+    store = _get_store()
     store.clear()
     service._IBKR_STRIKE_CACHE.clear()
+    ibkr_provider._IBKR_STRIKE_CACHE.clear()
     yield
-    store.clear()
+    _get_store().clear()
     service._IBKR_STRIKE_CACHE.clear()
+    ibkr_provider._IBKR_STRIKE_CACHE.clear()
 
 
 @pytest.fixture
@@ -52,8 +56,8 @@ def test_diagnostics_telemetry_returns_window_and_summary(auth_header):
 
     with (
         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
-        patch.object(service, "_is_rth_options_open", return_value=False),
-        patch.object(service, "_try_db_cache_dynamic_bsm", return_value=fake_dist),
+        patch.object(ibkr_provider, "_is_rth_options_open", return_value=False),
+        patch.object(ibkr_provider, "_try_db_cache_dynamic_bsm", return_value=fake_dist),
     ):
         # 1st call: DB cache hit
         res1 = service.get_ibkr_strike_distribution("SPY", max_dte=60, strike_range=25, force_refresh=False)
@@ -105,8 +109,8 @@ def test_ibkr_gateway_path_records_telemetry(auth_header):
 
     with (
         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
-        patch.object(service, "_is_rth_options_open", return_value=True),
-        patch.object(service, "_fetch_ibkr_gateway_strike_distribution", side_effect=fake_fetch),
+        patch.object(ibkr_provider, "_is_rth_options_open", return_value=True),
+        patch.object(ibkr_provider, "_fetch_ibkr_gateway_strike_distribution", side_effect=fake_fetch),
     ):
         res = service.get_ibkr_strike_distribution("QQQ", max_dte=60, strike_range=25, force_refresh=True)
         assert res.ticker == "QQQ"
@@ -151,17 +155,18 @@ def test_rth_swr_returns_cached_chain_and_triggers_single_bg_refresh():
 
     with (
         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
-        patch.object(service, "_is_rth_options_open", return_value=True),
-        patch.object(service, "_load_ibkr_chain_cache", return_value=(stale_df, 140.0)),
-        patch.object(service, "_resolve_overnight_spot", return_value=141.0),
-        patch.object(service, "_build_bsm_strike_distribution", return_value=fake_dist),
-        patch.object(service, "_trigger_ibkr_bg_refresh", return_value=True) as mock_bg,
+        patch.object(ibkr_provider, "_is_rth_options_open", return_value=True),
+        patch.object(ibkr_provider, "_load_ibkr_chain_cache", return_value=(stale_df, 140.0)),
+        patch.object(ibkr_provider, "_resolve_overnight_spot", return_value=141.0),
+        patch.object(ibkr_provider, "_build_bsm_strike_distribution", return_value=fake_dist),
+        patch.object(ibkr_provider, "_trigger_ibkr_bg_refresh", return_value=True) as mock_bg,
     ):
         res = service.get_ibkr_strike_distribution("NVDA", max_dte=60, strike_range=25, force_refresh=False)
         assert res.ticker == "NVDA"
         assert mock_bg.call_count == 1
 
-    store = get_telemetry_store()
+    from common_lib.utility.request_telemetry import get_telemetry_store as _get_store
+    store = _get_store()
     recent = store.list_recent("ibkr_gexdex", limit=1)
     assert recent[0]["source"] == "db_cache_swr"
     assert recent[0]["metadata"]["swr_bg_refresh"] is True

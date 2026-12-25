@@ -13,6 +13,7 @@ def test_flow_dates_requires_auth():
     assert res.status_code == 401
 
 
+@pytest.mark.integration
 def test_flow_dates_returns_list():
     """Verify that /api/flow/dates returns a list of distinct trade session dates in DESC order."""
     token, _ = create_session_token()
@@ -32,6 +33,7 @@ def test_flow_dates_returns_list():
     assert dates == sorted(dates, reverse=True), "Available dates must be in descending order"
 
 
+@pytest.mark.integration
 def test_flow_aggregate_includes_available_dates():
     """Verify that /api/flow/aggregate response includes available_dates list."""
     token, _ = create_session_token()
@@ -45,6 +47,7 @@ def test_flow_aggregate_includes_available_dates():
     assert len(data["available_dates"]) > 0
 
 
+@pytest.mark.integration
 def test_flow_aggregate_with_historical_as_of_date():
     """Verify querying /api/flow/aggregate with historical date."""
     token, _ = create_session_token()

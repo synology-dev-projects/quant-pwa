@@ -25,6 +25,8 @@ for p in [str(root_dir / "common-lib"), str(root_dir / "market-confluence-pipeli
         sys.path.insert(0, p)
 
 from common_lib.orchestration.state import ensure_pipeline_runs_table, record_run_start, record_run_success
+pytestmark = pytest.mark.host_only
+pytest.importorskip("src.pipeline.collector")
 from src.pipeline.collector import collect_flow_candidates
 
 

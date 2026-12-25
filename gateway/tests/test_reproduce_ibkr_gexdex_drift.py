@@ -7,6 +7,7 @@ from unittest.mock import patch
 import pandas as pd
 
 from app.engine import service
+from app.engine.gexdex import ibkr_provider
 
 
 def _make_cached_chain_df(strikes, spot_close, expiration="20270115", iv=0.45):
@@ -67,10 +68,10 @@ def test_offcenter_stale_db_cache_bypasses_to_gateway_offhours():
 
     with (
         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
-        patch.object(service, "_is_rth_options_open", return_value=False),
-        patch.object(service, "_load_ibkr_chain_cache", return_value=(stale_df, 127.53)),
-        patch.object(service, "_resolve_overnight_spot", return_value=141.22),
-        patch.object(service, "_fetch_ibkr_gateway_strike_distribution", return_value=(fresh_resp, None)) as mock_gw,
+        patch.object(ibkr_provider, "_is_rth_options_open", return_value=False),
+        patch.object(ibkr_provider, "_load_ibkr_chain_cache", return_value=(stale_df, 127.53)),
+        patch.object(ibkr_provider, "_resolve_overnight_spot", return_value=141.22),
+        patch.object(ibkr_provider, "_fetch_ibkr_gateway_strike_distribution", return_value=(fresh_resp, None)) as mock_gw,
     ):
         result = service.get_ibkr_strike_distribution("NVDA", max_dte=60, force_refresh=False, spot_hint=141.22)
 
@@ -89,10 +90,10 @@ def test_offcenter_stale_db_cache_bypasses_to_gateway_rth():
 
     with (
         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
-        patch.object(service, "_is_rth_options_open", return_value=True),
-        patch.object(service, "_load_ibkr_chain_cache", return_value=(stale_df, 123.49)),
-        patch.object(service, "_resolve_overnight_spot", return_value=155.07),
-        patch.object(service, "_fetch_ibkr_gateway_strike_distribution", return_value=(fresh_resp, None)) as mock_gw,
+        patch.object(ibkr_provider, "_is_rth_options_open", return_value=True),
+        patch.object(ibkr_provider, "_load_ibkr_chain_cache", return_value=(stale_df, 123.49)),
+        patch.object(ibkr_provider, "_resolve_overnight_spot", return_value=155.07),
+        patch.object(ibkr_provider, "_fetch_ibkr_gateway_strike_distribution", return_value=(fresh_resp, None)) as mock_gw,
     ):
         result = service.get_ibkr_strike_distribution("ANT", max_dte=60, force_refresh=False, spot_hint=155.07)
 
@@ -111,10 +112,10 @@ def test_centered_db_cache_is_still_served_without_gateway_hit():
 
     with (
         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
-        patch.object(service, "_is_rth_options_open", return_value=False),
-        patch.object(service, "_load_ibkr_chain_cache", return_value=(centered_df, 140.50)),
-        patch.object(service, "_resolve_overnight_spot", return_value=141.22),
-        patch.object(service, "_fetch_ibkr_gateway_strike_distribution") as mock_gw,
+        patch.object(ibkr_provider, "_is_rth_options_open", return_value=False),
+        patch.object(ibkr_provider, "_load_ibkr_chain_cache", return_value=(centered_df, 140.50)),
+        patch.object(ibkr_provider, "_resolve_overnight_spot", return_value=141.22),
+        patch.object(ibkr_provider, "_fetch_ibkr_gateway_strike_distribution") as mock_gw,
     ):
         result = service.get_ibkr_strike_distribution("NVDA", max_dte=60, force_refresh=False, spot_hint=141.22)
 
@@ -148,10 +149,10 @@ def test_rth_over_1h_stale_cache_bypasses_to_gateway():
 
     with (
         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
-        patch.object(service, "_is_rth_options_open", return_value=True),
-        patch.object(service, "_load_ibkr_chain_cache", return_value=(centered_df, 140.50)),
-        patch.object(service, "_resolve_overnight_spot", return_value=141.22),
-        patch.object(service, "_fetch_ibkr_gateway_strike_distribution", return_value=(fresh_resp, None)) as mock_gw,
+        patch.object(ibkr_provider, "_is_rth_options_open", return_value=True),
+        patch.object(ibkr_provider, "_load_ibkr_chain_cache", return_value=(centered_df, 140.50)),
+        patch.object(ibkr_provider, "_resolve_overnight_spot", return_value=141.22),
+        patch.object(ibkr_provider, "_fetch_ibkr_gateway_strike_distribution", return_value=(fresh_resp, None)) as mock_gw,
     ):
         result = service.get_ibkr_strike_distribution("NVDA", max_dte=60, force_refresh=False, spot_hint=141.22)
 
@@ -167,10 +168,10 @@ def test_fallback_marks_is_stale_and_age_when_gateway_down():
 
     with (
         patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}),
-        patch.object(service, "_is_rth_options_open", return_value=True),
-        patch.object(service, "_load_ibkr_chain_cache", return_value=(stale_df, 140.50)),
-        patch.object(service, "_resolve_overnight_spot", return_value=141.22),
-        patch.object(service, "_fetch_ibkr_gateway_strike_distribution", return_value=(None, "offline")),
+        patch.object(ibkr_provider, "_is_rth_options_open", return_value=True),
+        patch.object(ibkr_provider, "_load_ibkr_chain_cache", return_value=(stale_df, 140.50)),
+        patch.object(ibkr_provider, "_resolve_overnight_spot", return_value=141.22),
+        patch.object(ibkr_provider, "_fetch_ibkr_gateway_strike_distribution", return_value=(None, "offline")),
     ):
         result = service.get_ibkr_strike_distribution("NVDA", max_dte=60, force_refresh=False, spot_hint=141.22)
 

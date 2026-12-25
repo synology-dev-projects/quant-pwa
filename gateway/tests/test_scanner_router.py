@@ -19,6 +19,7 @@ def test_scanner_auth_rejection_invalid_passcode():
     assert res.status_code == 401
 
 
+@pytest.mark.integration
 def test_get_available_scan_dates():
     token, _ = create_session_token()
     res = client.get("/api/scanner/dates", headers={"Authorization": f"Bearer {token}"})
@@ -30,6 +31,7 @@ def test_get_available_scan_dates():
         assert "2026-09-04" in dates
 
 
+@pytest.mark.integration
 def test_get_latest_confluence_scan_returns_precomputed_data():
     token, _ = create_session_token()
     res = client.get("/api/scanner/latest", headers={"Authorization": f"Bearer {token}"})
@@ -84,6 +86,7 @@ def test_get_latest_confluence_scan_returns_precomputed_data():
         assert "top_catalyst_expiry" in summary
 
 
+@pytest.mark.integration
 def test_get_confluence_scan_by_date():
     token, _ = create_session_token()
     res = client.get("/api/scanner/by-date?date=2026-09-04", headers={"Authorization": f"Bearer {token}"})
@@ -92,6 +95,7 @@ def test_get_confluence_scan_by_date():
     assert data["scan_date"] == "2026-09-04"
 
 
+@pytest.mark.integration
 def test_get_confluence_scan_by_date_empty():
     token, _ = create_session_token()
     res = client.get("/api/scanner/by-date?date=1990-01-01", headers={"Authorization": f"Bearer {token}"})

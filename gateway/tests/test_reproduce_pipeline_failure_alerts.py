@@ -82,7 +82,8 @@ def test_centralized_alert_dispatcher_zero_config_fallback():
     from common_lib.connectors.alerts import dispatch_pipeline_failure_alert, resolve_ntfy_endpoint
 
     # 1. Fallback endpoint resolves to canonical https://richntfynotifier.synology.me
-    with patch.dict("os.environ", {}, clear=True):
+    with patch.dict("os.environ", {}, clear=True), \
+         patch("common_lib.config.main_config.load_config", return_value=None):
         endpoint = resolve_ntfy_endpoint(None)
         assert endpoint == "https://richntfynotifier.synology.me"
 

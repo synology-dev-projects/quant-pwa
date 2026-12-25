@@ -7,8 +7,11 @@ import pytest
 
 pytestmark = pytest.mark.host_only
 
+_parents = Path(__file__).resolve().parents
+if len(_parents) <= 3 or not (_parents[3] / "scripts" / "merge_queue.py").exists():
+    pytest.skip("workspace scripts/merge_queue.py not present in container environment", allow_module_level=True)
 
-FLEET_ROOT = Path(__file__).resolve().parents[3]
+FLEET_ROOT = _parents[3]
 MERGE_QUEUE_SCRIPT = FLEET_ROOT / "scripts" / "merge_queue.py"
 PROTOCOL_GRAPH_SCRIPT = FLEET_ROOT / "quant-pwa" / "scripts" / "protocol_graph.py"
 
