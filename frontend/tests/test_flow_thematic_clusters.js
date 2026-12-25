@@ -448,7 +448,7 @@ async function runTests() {
   const modeToggle = container.querySelector('#flowModeToggle');
   assert.ok(modeToggle, 'Mode switcher #flowModeToggle must exist');
   const modeBtns = modeToggle.querySelectorAll('.flow-mode-btn');
-  assert.strictEqual(modeBtns.length, 2, 'Should have exactly 2 mode buttons: Rankings and Clusters');
+  assert.strictEqual(modeBtns.length, 3, 'Should have exactly 3 mode buttons: Rankings, Daily Tape & OI, and Thematic Clusters');
   assert.ok(modeBtns[0].classList.contains('active'), 'Rankings button must be active initially');
   assert.strictEqual(view.activeViewMode, 'rankings');
 
