@@ -1,0 +1,8 @@
+# ENH-006: Static Python Lint Configuration (quant-pwa)
+line-length = 120
+target-version = "py311"
+exclude = [".git", ".venv", "venv", "__pycache__", "gateway/tests", "frontend", "migrations"]
+
+[lint]
+# High-signal correctness rules safe on legacy codebase (ratchet handles length/boundaries)
+select = ["E9", "F63", "F7", "F82"]
