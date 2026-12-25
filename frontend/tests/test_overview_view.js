@@ -41,3 +41,10 @@ assert.ok(overviewSrc.includes("handleTickerTimeframeChange"), 'OverviewView mus
 assert.ok(!overviewSrc.includes("overview-tf-toggle"), 'Global top timeframe toggle must be removed');
 assert.ok(candlestickSrc.includes("chart-tf-toggle"), 'CandlestickChart must render per-chart 5m/1D toggle');
 assert.ok(!candlestickSrc.includes("candlestick-legend"), 'Bottom legend bar must be removed from CandlestickChart');
+
+// 5. Verify extended-hours (PM/AH) quote propagation and badge rendering
+assert.ok(overviewSrc.includes("ext_quote: extQuote"), 'OverviewView must pass ext_quote to CandlestickChart');
+assert.ok(overviewSrc.includes("item.ext_session"), 'OverviewView must inspect item.ext_session');
+assert.ok(candlestickSrc.includes("this.extQuote"), 'CandlestickChart must store extQuote');
+assert.ok(candlestickSrc.includes("chip-ext"), 'CandlestickChart must render chip-ext badge');
+assert.ok(candlestickSrc.includes("extLabel = eq.session === 'PRE' ? 'PM' : 'AH'"), 'CandlestickChart must map PRE->PM and POST->AH');

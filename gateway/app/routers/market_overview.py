@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from app.core.auth import get_current_user
+from app.core.quote_feed import extract_extended_hours_quote, get_batch_quotes
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,10 @@ class TickerCandlesResult(BaseModel):
     session_low: Optional[float] = None
     session_change_pts: Optional[float] = None
     session_change_pct: Optional[float] = None
+    ext_session: Optional[str] = None
+    ext_price: Optional[float] = None
+    ext_change: Optional[float] = None
+    ext_change_pct: Optional[float] = None
     candles: List[MarketCandleBar] = []
     message: Optional[str] = None
 
@@ -130,7 +135,7 @@ async def _fetch_ticker_candles(ticker: str, timeframe: str) -> TickerCandlesRes
     if timeframe == "daily":
         url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded_sym}?range=6mo&interval=1d"
     else:
-        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded_sym}?range=5d&interval=5m"
+        url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded_sym}?range=5d&interval=5m&includePrePost=true"
 
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
@@ -140,6 +145,12 @@ async def _fetch_ticker_candles(ticker: str, timeframe: str) -> TickerCandlesRes
     eastern = ZoneInfo("America/New_York")
     bars: List[MarketCandleBar] = []
     prev_close: Optional[float] = None
+    ext_info = {
+        "ext_session": None,
+        "ext_price": None,
+        "ext_change": None,
+        "ext_change_pct": None,
+    }
     as_of_date = ""
     message: Optional[str] = None
 
@@ -163,6 +174,9 @@ async def _fetch_ticker_candles(ticker: str, timeframe: str) -> TickerCandlesRes
                     lows = indicators.get("low", [])
                     closes = indicators.get("close", [])
                     volumes = indicators.get("volume", [])
+
+                    if timeframe == "intraday":
+                        ext_info = extract_extended_hours_quote(meta, timestamps, closes)
 
                     raw_entries = []
                     for i, ts in enumerate(timestamps):
@@ -233,6 +247,7 @@ async def _fetch_ticker_candles(ticker: str, timeframe: str) -> TickerCandlesRes
         as_of_date=as_of_date,
         candles=bars,
         message=message if not bars else None,
+        **ext_info,
         **metrics,
     )
     _MARKET_CANDLES_CACHE[cache_key] = (time_module.time(), result)
@@ -263,5 +278,20 @@ async def get_market_candles(
             seen.add(t)
             clean_tickers.append(t)
 
-    results = await asyncio.gather(*(_fetch_ticker_candles(t, tf) for t in clean_tickers))
-    return MarketCandlesBatchResponse(status="ok", timeframe=tf, results=list(results))
+    results = list(await asyncio.gather(*(_fetch_ticker_candles(t, tf) for t in clean_tickers)))
+
+    if tf == "daily" and results:
+        yahoo_symbols = [r.yahoo_symbol for r in results]
+        try:
+            quotes_map = await get_batch_quotes(yahoo_symbols)
+            for r in results:
+                q = quotes_map.get(r.yahoo_symbol.upper())
+                if q:
+                    r.ext_session = q.get("ext_session")
+                    r.ext_price = q.get("ext_price")
+                    r.ext_change = q.get("ext_change")
+                    r.ext_change_pct = q.get("ext_change_pct")
+        except Exception as ex:
+            logger.warning(f"Failed enriching daily candles with extended-hours quotes: {ex}")
+
+    return MarketCandlesBatchResponse(status="ok", timeframe=tf, results=results)
