@@ -121,6 +121,8 @@ jobs:
           DEPLOY_BUILD="$(date -u +%Y-%m-%d)-${DEPLOY_SHA}"
           DEPLOY_ENV_LABEL="Production"
           [ "$ENVIRONMENT" = "staging" ] && DEPLOY_ENV_LABEL="Staging"
+          echo "DEPLOY_VERSION=$DEPLOY_VERSION" >> $GITHUB_ENV
+          echo "DEPLOY_BUILD=$DEPLOY_BUILD" >> $GITHUB_ENV
           echo "🏷️ Stamping deployed build: ${DEPLOY_VERSION} (${DEPLOY_BUILD}) [${DEPLOY_ENV_LABEL}]"
           sed -i "s|export const CLIENT_VERSION = '[^']*';|export const CLIENT_VERSION = '${DEPLOY_VERSION}';|g" "$TARGET_PATH/frontend/src/components/settings_modal.js"
           sed -i "s|export const CLIENT_BUILD = '[^']*';|export const CLIENT_BUILD = '${DEPLOY_BUILD}';|g" "$TARGET_PATH/frontend/src/components/settings_modal.js"
@@ -230,7 +232,14 @@ jobs:
             exit 1
           fi
           
-          echo "✅ Stage 3 Docker Build Complete (In-situ test gate enforced via Stage 4 Live Smoke Probes)!"
+          echo "🧪 Running containerized import & contract pytest gate..."
+          docker run --rm \
+            -e ENVIRONMENT=test \
+            -v "${{ env.DEPLOY_DIR }}/version.json:/app/version.json:ro" \
+            "quant-gateway-${{ env.CONTAINER_PREFIX }}:latest" \
+            sh -c 'python -c "from app.main import app; print(\"Import OK:\", len(app.routes), \"routes\")" && python -m pytest tests/test_reproduce_docker_version_path.py tests/test_security_config.py tests/test_refactor_characterization.py tests/test_momentum_kpis.py -q --tb=short --maxfail=3'
+
+          echo "✅ Stage 3 Docker Build & Containerized Pytest Gate Complete!"
 
       # ========================================================================
       # STAGE 4: Launch Containers & Execute Live Smoke Probes
@@ -293,6 +302,21 @@ jobs:
           
           if [ -z "$HOST_IP" ]; then
             trigger_rollback "Gateway health check timed out on port ${{ env.FRONTEND_PORT }}"
+          fi
+
+          echo "🔒 Verifying deployed version/build/environment contract on /api/health..."
+          HEALTH_CHECK_OK=true
+          python3 - "$HOST_IP" "${{ env.FRONTEND_PORT }}" "${{ env.DEPLOY_VERSION }}" "${{ env.DEPLOY_BUILD }}" "${{ env.ENVIRONMENT }}" <<'PYEOF' || HEALTH_CHECK_OK=false
+          import json, sys, urllib.request
+          host, port, exp_ver, exp_build, exp_env = sys.argv[1:]
+          data = json.loads(urllib.request.urlopen(f"http://{host}:{port}/api/health", timeout=10).read())
+          print("Live /api/health contract:", data.get("version"), data.get("build"), data.get("environment"))
+          assert data.get("version") == exp_ver, f"version mismatch: {data.get('version')} != {exp_ver}"
+          assert data.get("build") == exp_build, f"build mismatch: {data.get('build')} != {exp_build}"
+          assert data.get("environment") == exp_env, f"env mismatch: {data.get('environment')} != {exp_env}"
+          PYEOF
+          if [ "$HEALTH_CHECK_OK" != true ]; then
+            trigger_rollback "Live /api/health contract mismatch (expected ${{ env.DEPLOY_VERSION }} / ${{ env.DEPLOY_BUILD }} / ${{ env.ENVIRONMENT }})"
           fi
 
           echo "🔍 Running 14-Endpoint Post-Deployment Smoke Test Suite against http://${HOST_IP}:${{ env.FRONTEND_PORT }}..."
