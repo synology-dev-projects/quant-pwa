@@ -267,6 +267,28 @@ def cmd_list(args):
     print("==================================================================")
 
 
+def _invoke_task_manager(tm_args):
+    """Best-effort/guarded call into scripts/task_manager.py when a ticket ID is active."""
+    if os.environ.get("PROTOCOL_TEST_MODE") or os.environ.get("PROTOCOL_SKIP_TASK_MANAGER"):
+        return 0, "", ""
+    tm_script = FLEET_ROOT / "scripts" / "task_manager.py"
+    if not tm_script.exists():
+        return 0, "", ""
+    res = subprocess.run(
+        [sys.executable, str(tm_script), *tm_args],
+        cwd=str(FLEET_ROOT),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return res.returncode, res.stdout or "", res.stderr or ""
+
+
+def _is_ticket_id(task_id):
+    import re
+    return bool(task_id and re.match(r"^(FEAT|ENH|BUG)-[A-Z0-9-]+$", str(task_id).strip(), re.IGNORECASE))
+
+
 def cmd_start(args):
     workflow_type = args.type
     name = args.name or "unnamed-task"
@@ -279,6 +301,17 @@ def cmd_start(args):
         print("       Automatically intercepting as a Nested Staging Defect sub-workflow...")
         cmd_staging_bug(args)
         return
+
+    # Auto-claim ticket in task_manager.py when --task matches a ticket ID
+    if _is_ticket_id(task_id):
+        claim_cmd = ["claim", "--id", task_id, "--branch", f"{'fix' if workflow_type == 'bug' else 'feat'}/{task_id}"]
+        if getattr(args, "force", False):
+            claim_cmd.append("--force")
+        rc, out, err = _invoke_task_manager(claim_cmd)
+        if rc != 0:
+            # Allow re-running start on an already claimed task only if explicitly forced
+            print(f"[STOP] [TASK CLAIM BLOCKED] {out.strip() or err.strip()}", file=sys.stderr)
+            sys.exit(1)
 
     if workflow_type == "bug":
         active_node = "PHASE_0_INTAKE"
@@ -523,6 +556,18 @@ def cmd_plan_approve(args):
     if not state:
         print("[ERROR] No active workflow to approve.", file=sys.stderr)
         sys.exit(1)
+
+    task_id = state.get("task_id")
+    override_purpose = getattr(args, "override_purpose", False)
+    if state.get("workflow_type") == "feature" and _is_ticket_id(task_id):
+        if override_purpose:
+            append_audit(state, "PURPOSE_GATE_OVERRIDDEN", f"Director explicitly bypassed Purpose Gate for {task_id}")
+        else:
+            rc, out, err = _invoke_task_manager(["check-purpose", "--id", task_id])
+            if rc != 0:
+                print(f"[STOP] [PURPOSE GATE BLOCKED] {out.strip() or err.strip()}", file=sys.stderr)
+                print("   Pass --override-purpose to explicitly bypass if you disagree with the verdict.", file=sys.stderr)
+                sys.exit(1)
 
     tier = getattr(args, "tier", None) or "S"
     tier = tier.upper()
@@ -893,6 +938,9 @@ def cmd_promote_prod(args):
 
     append_audit(state, "PROD_PROMOTED", "Fleet successfully deployed and verified green on production (master)")
     save_state(state)
+    task_id = state.get("task_id")
+    if _is_ticket_id(task_id):
+        _invoke_task_manager(["complete", "--id", task_id])
     _run_workspace_sync_push("chore(sync): post-prod workspace sync")
     print("\n🎉 PRODUCTION DEPLOYMENT & CI VALIDATION 100% GREEN ACROSS FLEET!")
     print("   To conclude this workflow, run: python scripts/protocol_graph.py reset")
@@ -995,6 +1043,7 @@ def main():
     p_start = subparsers.add_parser("start")
     p_start.add_argument("--type", choices=["bug", "feature", "polish"], default="bug", help="Workflow type")
     p_start.add_argument("--name", default="unnamed", help="Task name / issue description")
+    p_start.add_argument("--force", action="store_true", help="Override active task claim lock when starting")
 
     p_sbug = subparsers.add_parser("staging-bug", help="Spawn a nested bug remediation workflow from staging")
     p_sbug.add_argument("--name", required=True, help="Defect description / bug name")
@@ -1009,6 +1058,7 @@ def main():
     subparsers.add_parser("list", help="List all active parallel protocol workflows")
     p_app = subparsers.add_parser("plan-approve")
     p_app.add_argument("--tier", choices=["S", "M", "L", "s", "m", "l"], default="S", help="Execution Tier (S: Solo, M: Domain Crew, L: Full Fleet)")
+    p_app.add_argument("--override-purpose", action="store_true", help="Explicitly bypass Purpose Gate verdict for a feature ticket")
 
     p_red = subparsers.add_parser("red")
     p_red.add_argument("--test", required=True, help="Path to reproduction test file")
