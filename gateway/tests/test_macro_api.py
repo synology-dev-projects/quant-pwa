@@ -28,7 +28,8 @@ def test_get_macro_events_cards_mocked():
         }
     ]
 
-    with patch("common_lib.economic_events.retrieval.retrieve_relevant_events") as mock_ret:
+    with patch("common_lib.database.postgres.get_postgres_engine"), \
+         patch("common_lib.economic_events.retrieval.retrieve_relevant_events") as mock_ret:
         mock_ret.return_value = fake_events
         response = client.get("/api/economic-events/macro?ticker=SPY")
 
@@ -60,7 +61,8 @@ def test_get_rag_context_block_mocked():
         }
     ]
 
-    with patch("common_lib.economic_events.retrieval.retrieve_relevant_events") as mock_ret:
+    with patch("common_lib.database.postgres.get_postgres_engine"), \
+         patch("common_lib.economic_events.retrieval.retrieve_relevant_events") as mock_ret:
         mock_ret.return_value = fake_events
         response = client.get("/api/economic-events/rag-context?ticker=SOFI")
 

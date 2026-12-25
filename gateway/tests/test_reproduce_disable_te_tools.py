@@ -8,14 +8,15 @@ if str(GATEWAY_ROOT) not in sys.path:
     sys.path.insert(0, str(GATEWAY_ROOT))
 
 from app.engine import service
+from app.engine.gexdex import tradingedge_provider
 
 
 def test_get_shared_session_never_calls_tradingedge_login():
     """get_shared_session must be disabled and never hit tools.tradingedge.club/login."""
     service._SHARED_SESSION = None
     mock_cfg = MagicMock()
-    with patch.object(service, "get_shared_config", return_value=mock_cfg), \
-         patch.object(service, "get_authenticated_session") as mock_auth:
+    with patch.object(tradingedge_provider, "get_shared_config", return_value=mock_cfg), \
+         patch.object(tradingedge_provider, "get_authenticated_session") as mock_auth:
         res = service.get_shared_session(force_refresh=True)
         assert res is None
         mock_auth.assert_not_called()
@@ -26,9 +27,9 @@ def test_fetch_raw_data_never_calls_tradingedge_tools():
     service._SHARED_SESSION = None
     service._RAW_CACHE.clear()
     mock_cfg = MagicMock()
-    with patch.object(service, "get_shared_config", return_value=mock_cfg), \
-         patch.object(service, "get_authenticated_session") as mock_auth, \
-         patch.object(service, "extract_raw_data") as mock_extract:
+    with patch.object(tradingedge_provider, "get_shared_config", return_value=mock_cfg), \
+         patch.object(tradingedge_provider, "get_authenticated_session") as mock_auth, \
+         patch.object(tradingedge_provider, "extract_raw_data") as mock_extract:
         res = service.fetch_raw_data_for_ticker("SPX", force_refresh=True)
         assert res is None
         mock_auth.assert_not_called()

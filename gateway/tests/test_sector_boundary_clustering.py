@@ -91,6 +91,7 @@ def test_sector_boundary_clustering_prevents_pltr_semi_merger():
     assert semi_tickers.isdisjoint(soft_tickers)
 
 
+@pytest.mark.integration
 def test_api_thematic_clusters_endpoint_includes_macro_family():
     """Verifies that the /api/flow/thematic-clusters response includes macro_sector_family."""
     response = client.get("/api/flow/thematic-clusters?min_premium=500000&max_distance=0.35")

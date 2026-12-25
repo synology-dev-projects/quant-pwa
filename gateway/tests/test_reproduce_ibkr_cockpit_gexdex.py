@@ -90,7 +90,7 @@ def test_reproduce_ibkr_cockpit_fallback_when_cboe_403():
     with patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}), \
          patch.dict(sys.modules, {"ib_async": mock_ib_async}), \
          patch("common_lib.extractors.ibkr_gexdex.fetch_gex_dex_payload", return_value=(mock_payload, [])), \
-         patch("app.engine.service._save_ibkr_chain_cache", return_value=None):
+         patch("app.engine.gexdex.ibkr_provider._save_ibkr_chain_cache", return_value=None):
         res = get_ibkr_strike_distribution("SPY", max_dte=60, strike_range=25, force_refresh=True)
 
     assert res.error_code is None, f"Expected live IBKR fallback, got {res.error_code}: {res.error_message}"
@@ -114,8 +114,8 @@ def test_reproduce_after_hours_db_cache_dynamic_bsm():
     ])
 
     with patch("common_lib.connectors.cboe_oi.fetch_cboe_delayed_data", return_value={}), \
-         patch("app.engine.service._fetch_ibkr_gateway_strike_distribution", return_value=(None, "IBKR offline")), \
-         patch("app.engine.service._load_ibkr_chain_cache", return_value=(cached_df, 598.0)):
+         patch("app.engine.gexdex.ibkr_provider._fetch_ibkr_gateway_strike_distribution", return_value=(None, "IBKR offline")), \
+         patch("app.engine.gexdex.ibkr_provider._load_ibkr_chain_cache", return_value=(cached_df, 598.0)):
         res = get_ibkr_strike_distribution("SPY", max_dte=60, strike_range=25, force_refresh=True, spot_hint=602.5)
 
     assert res.error_code is None, f"Expected after-hours DB Dynamic BSM fallback, got {res.error_code}: {res.error_message}"

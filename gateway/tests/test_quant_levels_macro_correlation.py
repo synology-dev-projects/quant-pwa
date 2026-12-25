@@ -100,7 +100,7 @@ def test_quant_levels_endpoint_includes_macro_context():
         "^TNX": {"ticker": "^TNX", "price": 4.220, "change": -0.010, "change_pct": -0.24, "updated_at": "2026-09-23T12:00:00Z"}
     }
 
-    with patch("app.routers.quant_levels_status.get_batch_quotes", new_callable=AsyncMock) as mock_get_quotes:
+    with patch("app.quant_levels.router.get_batch_quotes", new_callable=AsyncMock) as mock_get_quotes:
         mock_get_quotes.return_value = mock_quotes
 
         resp = client.get("/api/quant-levels/data?ticker=SPX")

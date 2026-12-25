@@ -148,7 +148,8 @@ def test_flow_synthesis_stream_deterministic_fallback(auth_header, monkeypatch):
         }
     }
 
-    with patch.object(flow_synthesis_registry, "extract_all_features", return_value=mock_features):
+    with patch("app.routers.flow_aggregate._get_engine"), \
+         patch.object(flow_synthesis_registry, "extract_all_features", return_value=mock_features):
         res = client.post("/api/flow/synthesis/stream", headers=auth_header)
         assert res.status_code == 200
         assert "text/event-stream" in res.headers["content-type"]

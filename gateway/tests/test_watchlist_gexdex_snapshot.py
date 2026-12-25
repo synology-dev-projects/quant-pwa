@@ -27,6 +27,7 @@ def test_radar_unified_row_watchlist_tag_model():
     assert 'WATCHLIST' in row.source_scorecards
 
 
+@pytest.mark.integration
 def test_radar_unified_table_source_filtering():
     token, _ = create_session_token()
     headers = {'Authorization': f'Bearer {token}'}

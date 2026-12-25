@@ -14,8 +14,8 @@ client = TestClient(app)
 # DATES ENDPOINT TESTS
 # ==============================================================================
 
-@patch("app.routers.quant_levels_status.postgres.sql")
-@patch("app.routers.quant_levels_status.load_config")
+@patch("app.quant_levels.router.postgres.sql")
+@patch("app.quant_levels.router.load_config")
 def test_get_quant_levels_dates_empty(mock_config, mock_sql):
     mock_sql.return_value = pd.DataFrame()
     resp = client.get("/api/quant-levels/dates?ticker=SPX")
@@ -23,8 +23,8 @@ def test_get_quant_levels_dates_empty(mock_config, mock_sql):
     assert resp.json() == []
 
 
-@patch("app.routers.quant_levels_status.postgres.sql")
-@patch("app.routers.quant_levels_status.load_config")
+@patch("app.quant_levels.router.postgres.sql")
+@patch("app.quant_levels.router.load_config")
 def test_get_quant_levels_dates_success(mock_config, mock_sql):
     mock_sql.return_value = pd.DataFrame([{"d": "2026-09-10"}, {"d": "2026-09-09"}])
     resp = client.get("/api/quant-levels/dates?ticker=SPX")
@@ -39,9 +39,9 @@ def test_get_quant_levels_dates_success(mock_config, mock_sql):
 # DATA ENDPOINT TESTS
 # ==============================================================================
 
-@patch("app.routers.quant_levels_status.postgres.get_quant_levels")
-@patch("app.routers.quant_levels_status.postgres.sql")
-@patch("app.routers.quant_levels_status.load_config")
+@patch("app.quant_levels.router.postgres.get_quant_levels")
+@patch("app.quant_levels.router.postgres.sql")
+@patch("app.quant_levels.router.load_config")
 def test_get_quant_levels_data_empty(mock_config, mock_sql, mock_get_levels):
     mock_sql.return_value = pd.DataFrame()
     mock_get_levels.return_value = pd.DataFrame()
@@ -55,10 +55,10 @@ def test_get_quant_levels_data_empty(mock_config, mock_sql, mock_get_levels):
     assert data["summary"]["total_levels"] == 0
 
 
-@patch("app.routers.quant_levels_status.get_batch_quotes")
-@patch("app.routers.quant_levels_status.postgres.get_quant_levels")
-@patch("app.routers.quant_levels_status.postgres.sql")
-@patch("app.routers.quant_levels_status.load_config")
+@patch("app.quant_levels.router.get_batch_quotes")
+@patch("app.quant_levels.router.postgres.get_quant_levels")
+@patch("app.quant_levels.router.postgres.sql")
+@patch("app.quant_levels.router.load_config")
 def test_get_quant_levels_data_structured_levels(mock_config, mock_sql, mock_get_levels, mock_quotes):
     eastern = ZoneInfo("America/New_York")
     today_str = datetime.now(eastern).strftime("%Y-%m-%d")

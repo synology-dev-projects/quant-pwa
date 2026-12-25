@@ -75,7 +75,8 @@ def test_reproduce_cboe_spot_price_extraction():
     mock_resp.status_code = 200
     mock_resp.json.return_value = mock_cboe_json
 
-    with patch("requests.get", return_value=mock_resp):
+    with patch("common_lib.connectors.cboe_oi._CBOE_BLOCKED_UNTIL", 0.0), \
+         patch("requests.get", return_value=mock_resp):
         # 1. Verify connector attaches und_price
         cboe_data = fetch_cboe_delayed_data("GLXY")
         assert cboe_data, "cboe_data should not be empty"

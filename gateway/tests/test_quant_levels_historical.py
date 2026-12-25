@@ -16,10 +16,10 @@ client = TestClient(app)
 # 1. HISTORICAL SPOT ANCHORING & DISTANCE DELTAS TESTS
 # ==============================================================================
 
-@patch("app.routers.quant_levels_status._get_session_close")
-@patch("app.routers.quant_levels_status.postgres.get_quant_levels")
-@patch("app.routers.quant_levels_status.postgres.sql")
-@patch("app.routers.quant_levels_status.load_config")
+@patch("app.quant_levels.router._get_session_close")
+@patch("app.quant_levels.router.postgres.get_quant_levels")
+@patch("app.quant_levels.router.postgres.sql")
+@patch("app.quant_levels.router.load_config")
 def test_historical_spot_anchoring(mock_config, mock_sql, mock_get_levels, mock_session_close):
     """
     Verifies that viewing a historical session:
@@ -97,10 +97,10 @@ def test_historical_spot_anchoring(mock_config, mock_sql, mock_get_levels, mock_
     assert sup_lvl["is_immediate_resistance"] is False
 
 
-@patch("app.routers.quant_levels_status.get_batch_quotes")
-@patch("app.routers.quant_levels_status.postgres.get_quant_levels")
-@patch("app.routers.quant_levels_status.postgres.sql")
-@patch("app.routers.quant_levels_status.load_config")
+@patch("app.quant_levels.router.get_batch_quotes")
+@patch("app.quant_levels.router.postgres.get_quant_levels")
+@patch("app.quant_levels.router.postgres.sql")
+@patch("app.quant_levels.router.load_config")
 def test_live_spot_anchoring(mock_config, mock_sql, mock_get_levels, mock_quotes):
     """
     Verifies that viewing today's active session:

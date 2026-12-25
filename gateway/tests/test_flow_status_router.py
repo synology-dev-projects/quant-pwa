@@ -110,8 +110,9 @@ def test_trigger_flow_sync_authorized(mock_run, mock_clear_cache):
     assert mock_clear_cache.call_count == 1
 
 
+@patch("common_lib.database.postgres.get_postgres_engine")
 @patch("common_lib.flow.clustering.cluster_thematic_flow")
-def test_get_thematic_clusters_mocked(mock_cluster):
+def test_get_thematic_clusters_mocked(mock_cluster, _mock_engine):
     mock_clusters = [
         {
             "cluster_id": "cluster-2026-09-21-1",

@@ -11,7 +11,7 @@ async def test_cockpit_gexdex_chart_surfaces_error_when_scraper_fails():
     Instead it must return strikes=[] with explicit error_code, error_message, and error_traceback.
     """
     # Simulate live scraper failure / auth lock
-    with patch("app.engine.service.extract_raw_data", return_value=None):
+    with patch("app.engine.gexdex.tradingedge_provider.extract_raw_data", return_value=None):
         payload = await get_cockpit_full_payload("SPY", force_refresh=True)
 
         assert payload["status"] == "ok"
