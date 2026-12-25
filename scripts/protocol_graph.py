@@ -20,24 +20,117 @@ if hasattr(sys.stdout, "reconfigure"):
         pass
 
 WORKSPACE_ROOT = Path(__file__).resolve().parent.parent
-FLEET_ROOT = WORKSPACE_ROOT.parent
 FLEET_ROOT = WORKSPACE_ROOT.parent if (WORKSPACE_ROOT.parent / ".agents").exists() else WORKSPACE_ROOT
 STATE_FILE = WORKSPACE_ROOT / ".protocol_state.json"
+STATES_DIR = WORKSPACE_ROOT / ".protocol_states"
+
+ACTIVE_TASK_ID = None
+ACTIVE_WORKTREE = None
 
 
-def get_current_state():
-    if not STATE_FILE.exists():
+def _detect_worktree_context():
+    """Detect (task_id, worktree_path) from CLI flags, env var, or CWD git branch."""
+    task_id = ACTIVE_TASK_ID or os.environ.get("QUANT_PROTOCOL_TASK")
+    wt_path = Path(ACTIVE_WORKTREE).resolve() if ACTIVE_WORKTREE else None
+
+    if not wt_path:
+        cwd = Path.cwd().resolve()
+        # Check if CWD is inside a .worktrees/<repo>/<task-id> directory
+        parts = cwd.parts
+        if ".worktrees" in parts:
+            idx = parts.index(".worktrees")
+            if idx + 2 < len(parts):
+                wt_path = Path(*parts[:idx + 3])
+                if not task_id:
+                    task_id = parts[idx + 2]
+
+    if not task_id and wt_path and wt_path.exists():
+        try:
+            res = subprocess.run(
+                ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                cwd=str(wt_path),
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            br = (res.stdout or "").strip()
+            for prefix in ("fix/", "feat/"):
+                if br.startswith(prefix):
+                    task_id = br[len(prefix):]
+                    break
+        except Exception:
+            pass
+
+    if not task_id and not wt_path:
+        # Fallback: check if CWD itself is on a fix/* or feat/* branch inside a linked worktree
+        cwd = Path.cwd().resolve()
+        git_file = cwd / ".git"
+        if git_file.is_file():
+            try:
+                res = subprocess.run(
+                    ["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                    cwd=str(cwd),
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                br = (res.stdout or "").strip()
+                for prefix in ("fix/", "feat/"):
+                    if br.startswith(prefix):
+                        task_id = br[len(prefix):]
+                        wt_path = cwd
+                        break
+            except Exception:
+                pass
+
+    # If task_id was provided explicitly without --worktree, locate matching worktree if it exists
+    if task_id and not wt_path:
+        candidate = FLEET_ROOT / ".worktrees" / WORKSPACE_ROOT.name / task_id
+        if candidate.is_dir():
+            wt_path = candidate
+
+    return task_id, wt_path
+
+
+def get_effective_workdir():
+    """Return the active worktree directory when operating on a worktree, else WORKSPACE_ROOT."""
+    _, wt_path = _detect_worktree_context()
+    if wt_path and wt_path.is_dir():
+        return wt_path
+    return WORKSPACE_ROOT
+
+
+def _sanitize_task_id(task_id: str) -> str:
+    return "".join(ch if (ch.isalnum() or ch in "-_.") else "-" for ch in str(task_id).strip())
+
+
+def get_state_file(task_id=None):
+    """Resolve state file path: .protocol_states/<task_id>.json when task_id is active, else legacy .protocol_state.json."""
+    resolved_task = task_id
+    if resolved_task is None:
+        resolved_task, _ = _detect_worktree_context()
+    if resolved_task:
+        safe_id = _sanitize_task_id(resolved_task)
+        return STATES_DIR / f"{safe_id}.json"
+    return STATE_FILE
+
+
+def get_current_state(task_id=None):
+    target_file = get_state_file(task_id)
+    if not target_file.exists():
         return None
     try:
-        with open(STATE_FILE, "r", encoding="utf-8") as f:
+        with open(target_file, "r", encoding="utf-8") as f:
             return json.load(f)
     except Exception as e:
-        print(f"[WARN] Error reading .protocol_state.json: {e}", file=sys.stderr)
+        print(f"[WARN] Error reading {target_file.name}: {e}", file=sys.stderr)
         return None
 
 
-def save_state(state):
-    with open(STATE_FILE, "w", encoding="utf-8") as f:
+def save_state(state, task_id=None):
+    target_file = get_state_file(task_id)
+    target_file.parent.mkdir(parents=True, exist_ok=True)
+    with open(target_file, "w", encoding="utf-8") as f:
         json.dump(state, f, indent=2)
 
 
@@ -141,9 +234,43 @@ def get_node_bound_skill(node_name, workflow_type=None, task_name=None):
     return "general-engineer", _abs(".agents/skills/"), "Adhere to repository invariants."
 
 
+def cmd_list(args):
+    """List all active parallel protocol states (plus legacy .protocol_state.json if present)."""
+    entries = []
+    if STATE_FILE.exists():
+        try:
+            data = json.loads(STATE_FILE.read_text(encoding="utf-8"))
+            entries.append(("legacy", str(STATE_FILE), data))
+        except Exception as e:
+            print(f"[WARN] Could not parse legacy state file: {e}", file=sys.stderr)
+
+    if STATES_DIR.exists():
+        for p in sorted(STATES_DIR.glob("*.json")):
+            try:
+                data = json.loads(p.read_text(encoding="utf-8"))
+                entries.append((p.stem, str(p), data))
+            except Exception as e:
+                print(f"[WARN] Could not parse {p.name}: {e}", file=sys.stderr)
+
+    if not entries:
+        print("[INFO] No active protocol workflows.")
+        return
+
+    print("==================================================================")
+    print(f"  ACTIVE PROTOCOL WORKFLOWS ({len(entries)})")
+    print("==================================================================")
+    for label, path, data in entries:
+        guards = data.get("guards", {})
+        passed = sum(1 for v in guards.values() if v)
+        total = len(guards)
+        print(f"  [{label}] {data.get('workflow_id', '?')} | {data.get('workflow_type', '?').upper()} | {data.get('active_node', '?')} | guards {passed}/{total} | {data.get('task_name', '')}")
+    print("==================================================================")
+
+
 def cmd_start(args):
     workflow_type = args.type
     name = args.name or "unnamed-task"
+    task_id, wt_path = _detect_worktree_context()
 
     current = get_current_state()
     # Auto-intercept if active feature workflow is sitting at Staging or Prod Gate
@@ -161,8 +288,10 @@ def cmd_start(args):
         active_node = "PHASE_0_POLISH"
 
     state = {
-        "schema_version": "1.1.0",
+        "schema_version": "1.2.0",
         "workflow_id": f"WF-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}",
+        "task_id": task_id,
+        "worktree_path": str(wt_path) if wt_path else None,
         "workflow_type": workflow_type,
         "task_name": name,
         "active_node": active_node,
@@ -182,6 +311,9 @@ def cmd_start(args):
     save_state(state)
     print(f"[OK] Protocol State Graph Initialized:")
     print(f"   ID:     {state['workflow_id']}")
+    if task_id:
+        print(f"   TaskID: {task_id}")
+    print(f"   State:  {get_state_file()}")
     print(f"   Type:   {state['workflow_type'].upper()}")
     print(f"   Task:   {state['task_name']}")
     print(f"   Node:   {state['active_node']}")
@@ -409,17 +541,21 @@ def cmd_plan_approve(args):
 
 
 def _run_test_file(test_path):
-    resolved = WORKSPACE_ROOT / test_path if not os.path.isabs(test_path) else Path(test_path)
+    workdir = get_effective_workdir()
+    resolved = workdir / test_path if not os.path.isabs(test_path) else Path(test_path)
     if not resolved.exists():
-        print(f"[ERROR] Test file not found: {test_path}", file=sys.stderr)
+        print(f"[ERROR] Test file not found: {resolved}", file=sys.stderr)
         sys.exit(1)
 
-    # Choose runner
+    # Choose runner (prefer worktree venv if present, fallback to main WORKSPACE_ROOT venv, then sys.executable)
     if str(test_path).endswith(".py"):
-        venv_py = WORKSPACE_ROOT / "gateway" / ".venv" / "Scripts" / "python.exe"
-        if not venv_py.exists():
-            venv_py = WORKSPACE_ROOT / "gateway" / ".venv" / "bin" / "python"
-        py_bin = str(venv_py) if venv_py.exists() else sys.executable
+        venv_candidates = [
+            workdir / "gateway" / ".venv" / "Scripts" / "python.exe",
+            workdir / "gateway" / ".venv" / "bin" / "python",
+            WORKSPACE_ROOT / "gateway" / ".venv" / "Scripts" / "python.exe",
+            WORKSPACE_ROOT / "gateway" / ".venv" / "bin" / "python",
+        ]
+        py_bin = next((str(p) for p in venv_candidates if p.exists()), sys.executable)
         cmd = [py_bin, "-m", "pytest", str(resolved), "-v"]
     elif str(test_path).endswith(".js"):
         cmd = ["node", str(resolved)]
@@ -427,8 +563,8 @@ def _run_test_file(test_path):
         print(f"[ERROR] Unsupported test file format: {test_path}", file=sys.stderr)
         sys.exit(1)
 
-    print(f"[RUN] Executing: {' '.join(cmd)}")
-    res = subprocess.run(cmd, cwd=str(WORKSPACE_ROOT), capture_output=True, text=True)
+    print(f"[RUN] (cwd={workdir}) Executing: {' '.join(cmd)}")
+    res = subprocess.run(cmd, cwd=str(workdir), capture_output=True, text=True)
     return res.returncode, res.stdout, res.stderr
 
 
@@ -499,12 +635,13 @@ def cmd_audit(args):
         modified_files = [f.strip() for f in all_diff.splitlines() if f.strip()]
     else:
         try:
-            res = subprocess.run(["git", "diff", "--name-only"], cwd=str(WORKSPACE_ROOT), capture_output=True, text=True)
-            res_staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(WORKSPACE_ROOT), capture_output=True, text=True)
+            workdir = get_effective_workdir()
+            res = subprocess.run(["git", "diff", "--name-only"], cwd=str(workdir), capture_output=True, text=True)
+            res_staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(workdir), capture_output=True, text=True)
             all_diff = (res.stdout or "") + "\n" + (res_staged.stdout or "")
             modified_files = [f.strip() for f in (res.stdout or "").splitlines() if f.strip()]
 
-            # Also check diff in the repo containing the reproduction test if outside WORKSPACE_ROOT
+            # Also check diff in the repo containing the reproduction test if outside workdir
             repro_test = state.get("reproduction_test")
             if repro_test:
                 repro_path = Path(repro_test)
@@ -516,7 +653,7 @@ def cmd_audit(args):
                         repro_repo = curr
                         break
                     curr = curr.parent
-                if repro_repo and repro_repo != WORKSPACE_ROOT:
+                if repro_repo and repro_repo != workdir:
                     r_diff = subprocess.run(["git", "diff", "--name-only"], cwd=str(repro_repo), capture_output=True, text=True)
                     r_staged = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(repro_repo), capture_output=True, text=True)
                     r_all = (r_diff.stdout or "") + "\n" + (r_staged.stdout or "")
@@ -767,7 +904,8 @@ def cmd_check_commit(args):
         staged = [f.strip() for f in os.environ["PROTOCOL_TEST_STAGED_FILES"].splitlines() if f.strip()]
     else:
         try:
-            res = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(WORKSPACE_ROOT), capture_output=True, text=True)
+            workdir = get_effective_workdir()
+            res = subprocess.run(["git", "diff", "--cached", "--name-only"], cwd=str(workdir), capture_output=True, text=True)
             staged = [f.strip() for f in (res.stdout or "").splitlines() if f.strip()]
         except Exception:
             staged = []
@@ -838,15 +976,20 @@ def _run_workspace_sync_push(message: str) -> None:
 
 
 def cmd_reset(args):
-    if STATE_FILE.exists():
-        STATE_FILE.unlink()
-    print("[OK] Protocol state graph reset cleanly.")
+    target_file = get_state_file()
+    if target_file.exists():
+        target_file.unlink()
+    print(f"[OK] Protocol state graph reset cleanly ({target_file}).")
     if not getattr(args, "no_sync", False):
         _run_workspace_sync_push("chore(sync): post-feature workspace sync")
 
 
 def main():
+    global ACTIVE_TASK_ID, ACTIVE_WORKTREE
+
     parser = argparse.ArgumentParser(description="Quant System Protocol State Graph Engine")
+    parser.add_argument("--task", default=None, help="Isolated task ID (stores state in .protocol_states/<task>.json)")
+    parser.add_argument("--worktree", default=None, help="Explicit worktree directory for tests and git checks")
     subparsers = parser.add_subparsers(dest="command")
 
     p_start = subparsers.add_parser("start")
@@ -863,6 +1006,7 @@ def main():
     subparsers.add_parser("resolve-defect", help="Resolve active nested defect / dealbreaker and resume parent workflow")
     subparsers.add_parser("cancel-bug", help="Cancel active staging defect and resume parent workflow")
     subparsers.add_parser("status")
+    subparsers.add_parser("list", help="List all active parallel protocol workflows")
     p_app = subparsers.add_parser("plan-approve")
     p_app.add_argument("--tier", choices=["S", "M", "L", "s", "m", "l"], default="S", help="Execution Tier (S: Solo, M: Domain Crew, L: Full Fleet)")
 
@@ -885,6 +1029,9 @@ def main():
     p_reset.add_argument("--no-sync", action="store_true", help="Skip automatic workspace sync push on reset")
 
     args = parser.parse_args()
+    ACTIVE_TASK_ID = args.task
+    ACTIVE_WORKTREE = args.worktree
+
     if not args.command:
         parser.print_help()
         sys.exit(1)
@@ -896,6 +1043,7 @@ def main():
         "resolve-defect": cmd_resolve_defect,
         "cancel-bug": cmd_cancel_bug,
         "status": cmd_status,
+        "list": cmd_list,
         "plan-approve": cmd_plan_approve,
         "red": cmd_red,
         "green": cmd_green,
