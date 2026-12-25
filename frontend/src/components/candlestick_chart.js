@@ -17,6 +17,7 @@ export class CandlestickChart {
       ? rawSpot
       : (this.candles.length > 0 ? this.candles[this.candles.length - 1].close : null);
     this.asOfDate = options.as_of_date || '';
+    this.extQuote = options.ext_quote || null;
     this.ticker = options.ticker || 'SPX';
     this.timeframe = options.timeframe || 'intraday';
     this.showVwap = options.showVwap !== false;
@@ -48,6 +49,7 @@ export class CandlestickChart {
       this.spotPrice = this.candles[this.candles.length - 1].close;
     }
     if (newOptions.as_of_date !== undefined) this.asOfDate = newOptions.as_of_date || '';
+    if (newOptions.ext_quote !== undefined) this.extQuote = newOptions.ext_quote || null;
     if (newOptions.ticker !== undefined) this.ticker = newOptions.ticker || 'SPX';
     if (newOptions.timeframe !== undefined) {
       this.timeframe = newOptions.timeframe || 'intraday';
@@ -171,9 +173,27 @@ export class CandlestickChart {
     const sign = sessionChange >= 0 ? '+' : '';
     const colorClass = sessionChange >= 0 ? 'text-emerald' : 'text-rose';
 
+    let extHtml = '';
+    const eq = this.extQuote;
+    if (eq && eq.session && typeof eq.price === 'number') {
+      const extLabel = eq.session === 'PRE' ? 'PM' : 'AH';
+      const extSessionClass = eq.session === 'PRE' ? 'pre' : 'post';
+      const extPct = typeof eq.change_pct === 'number' ? eq.change_pct : 0;
+      const extSign = extPct > 0 ? '+' : '';
+      const extColor = extPct > 0 ? 'text-emerald' : (extPct < 0 ? 'text-rose' : '');
+      extHtml = `
+        <span class="chip-ext ${extSessionClass}" title="${eq.session === 'PRE' ? 'Pre-Market' : 'After-Hours'} quote">
+          <span class="ext-tag ${extSessionClass}">${extLabel}</span>
+          <span class="ext-val">$${eq.price.toFixed(2)}</span>
+          <span class="ext-chg ${extColor}">${extSign}${extPct.toFixed(2)}%</span>
+        </span>
+      `;
+    }
+
     mount.innerHTML = `
       <span class="chip-val chip-last ${colorClass}">$${lastBar.close.toFixed(2)}</span>
       <span class="chip-chg ${colorClass}">${sign}${sessionChangePct.toFixed(2)}%</span>
+      ${extHtml}
     `;
   }
 
@@ -231,6 +251,7 @@ export class CandlestickChart {
         candles: this.candles,
         levels: this.levels,
         spot_price: this.spotPrice,
+        ext_quote: this.extQuote,
         as_of_date: this.asOfDate,
         ticker: this.ticker,
         timeframe: this.timeframe,

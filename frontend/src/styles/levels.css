@@ -1732,13 +1732,57 @@
 }
 .candlestick-session-metrics {
   gap: 6px;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11.5px;
   font-weight: 700;
+  min-width: 0;
 }
 .candlestick-session-metrics .chip-chg {
   font-size: 10.5px;
+}
+.candlestick-session-metrics .chip-ext {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-size: 10px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.candlestick-session-metrics .chip-ext.pre {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+.candlestick-session-metrics .chip-ext.post {
+  border-color: rgba(56, 189, 248, 0.35);
+}
+.candlestick-session-metrics .ext-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+.candlestick-session-metrics .ext-tag.pre {
+  color: #fbbf24;
+}
+.candlestick-session-metrics .ext-tag.post {
+  color: #38bdf8;
+}
+.candlestick-session-metrics .ext-val {
+  color: #e2e8f0;
+}
+.candlestick-session-metrics .ext-chg {
+  font-size: 9.5px;
+  color: #94a3b8;
+}
+.candlestick-session-metrics .ext-chg.text-emerald {
+  color: #10b981;
+}
+.candlestick-session-metrics .ext-chg.text-rose {
+  color: #f43f5e;
 }
 .candlestick-header-right {
   gap: 6px;

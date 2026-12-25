@@ -635,8 +635,80 @@
 
 .watchlist-table .watchlist-card-price {
   display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.1rem;
+}
+
+.watchlist-table .watchlist-change-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 0.12rem;
+}
+
+.watchlist-table .watchlist-ext-line {
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
+  gap: 0.25rem;
+  font-family: var(--font-mono, monospace);
+  font-size: 0.66rem;
+  line-height: 1.1;
+  color: #cbd5e1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.watchlist-table .watchlist-ext-line.is-empty,
+.watchlist-table .watchlist-ext-change.is-empty {
+  display: none;
+}
+
+.wl-ext-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.22rem;
+  border-radius: 3px;
+  font-size: 0.56rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.25;
+}
+
+.wl-ext-tag.pre {
+  background: rgba(251, 191, 36, 0.14);
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  color: #fbbf24;
+}
+
+.wl-ext-tag.post {
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+}
+
+.watchlist-table .watchlist-ext-change {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  padding-right: 0.15rem;
+  white-space: nowrap;
+}
+
+.watchlist-table .watchlist-ext-change.positive {
+  color: #22c55e;
+}
+
+.watchlist-table .watchlist-ext-change.negative {
+  color: #f87171;
+}
+
+.watchlist-table .watchlist-ext-change.neutral {
+  color: #94a3b8;
 }
 
 .watchlist-table .watchlist-spot-price {

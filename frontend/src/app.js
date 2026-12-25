@@ -1,10 +1,10 @@
 import { AppState, fetchWithAuth } from './state.js?v=30';
 import { TabManager } from './tabs/tab_manager.js?v=30';
-import { OverviewView } from './tabs/overview_view.js?v=40';
+import { OverviewView } from './tabs/overview_view.js?v=41';
 import { CockpitView } from './tabs/cockpit_view.js?v=38';
 import { RadarView } from './tabs/radar_view.js?v=38';
 import { FlowView } from './tabs/flow_view.js?v=38';
-import { WatchlistView } from './tabs/watchlist_view.js?v=38';
+import { WatchlistView } from './tabs/watchlist_view.js?v=39';
 import { Lightbox } from './components/lightbox.js?v=30';
 import { LockScreen } from './components/lock_screen.js?v=30';
 import { SettingsModal } from './components/settings_modal.js?v=38';

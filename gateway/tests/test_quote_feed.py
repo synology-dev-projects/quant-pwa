@@ -120,3 +120,50 @@ async def test_quotes_endpoint_auth_and_responses(auth_header):
         assert "NVDA" in data["quotes"]
         assert data["quotes"]["NVDA"]["price"] == 218.50
         assert data["quotes"]["NVDA"]["change_pct"] == 1.63
+
+
+def test_extract_extended_hours_quote_sessions():
+    from app.core.quote_feed import extract_extended_hours_quote
+
+    # Fixed trading day epoch anchors (pre: 1000..2000, regular: 2000..5000, post: 5000..7000)
+    meta = {
+        "regularMarketPrice": 100.0,
+        "previousClose": 98.0,
+        "currentTradingPeriod": {
+            "pre": {"start": 1000, "end": 2000},
+            "regular": {"start": 2000, "end": 5000},
+            "post": {"start": 5000, "end": 7000},
+        },
+    }
+    timestamps = [1100, 1500, 2100, 4900, 5200, 5800]
+    closes = [101.0, 102.5, 99.0, 100.0, 101.2, 103.0]
+
+    # 1. Active RTH -> hidden
+    rth_res = extract_extended_hours_quote(meta, timestamps, closes, now_ts=3000)
+    assert rth_res["ext_session"] is None
+    assert rth_res["ext_price"] is None
+
+    # 2. Pre-Market -> PRE using latest bar strictly before regular.start
+    pre_res = extract_extended_hours_quote(meta, timestamps, closes, now_ts=1600)
+    assert pre_res["ext_session"] == "PRE"
+    assert pre_res["ext_price"] == 102.5
+    assert pre_res["ext_change"] == 2.5
+    assert pre_res["ext_change_pct"] == 2.5
+
+    # 3. After-Hours -> POST using latest bar in post window
+    post_res = extract_extended_hours_quote(meta, timestamps, closes, now_ts=6000)
+    assert post_res["ext_session"] == "POST"
+    assert post_res["ext_price"] == 103.0
+    assert post_res["ext_change"] == 3.0
+    assert post_res["ext_change_pct"] == 3.0
+
+    # 4. Overnight / Closed after post.end -> still shows latest POST close
+    closed_res = extract_extended_hours_quote(meta, timestamps, closes, now_ts=9000)
+    assert closed_res["ext_session"] == "POST"
+    assert closed_res["ext_price"] == 103.0
+
+    # 5. Index / no extended bars -> returns empty
+    no_ext_res = extract_extended_hours_quote(meta, [2100, 4900], [99.0, 100.0], now_ts=6000)
+    assert no_ext_res["ext_session"] is None
+    assert no_ext_res["ext_price"] is None
+

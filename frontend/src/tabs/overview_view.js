@@ -1,5 +1,5 @@
 import { fetchWithAuth } from '../state.js?v=30';
-import { CandlestickChart } from '../components/candlestick_chart.js?v=40';
+import { CandlestickChart } from '../components/candlestick_chart.js?v=41';
 import { LevelsView } from './levels_view.js?v=36';
 import { MacroView } from './macro_view.js?v=38';
 
@@ -232,6 +232,15 @@ export class OverviewView {
         ? this.spxLevelsData.spot_price
         : item.spot_price;
 
+      const extQuote = (item.ext_session && item.ext_price != null)
+        ? {
+            session: item.ext_session,
+            price: item.ext_price,
+            change: item.ext_change,
+            change_pct: item.ext_change_pct
+          }
+        : null;
+
       chart.updateData({
         ticker,
         timeframe: nextTf,
@@ -239,6 +248,7 @@ export class OverviewView {
         candles: item.candles || [],
         levels,
         spot_price: spot,
+        ext_quote: extQuote,
         as_of_date: item.as_of_date || ''
       });
     } catch (err) {
@@ -303,6 +313,15 @@ export class OverviewView {
           ? this.spxLevelsData.spot_price
           : item.spot_price;
 
+        const extQuote = (item.ext_session && item.ext_price != null)
+          ? {
+              session: item.ext_session,
+              price: item.ext_price,
+              change: item.ext_change,
+              change_pct: item.ext_change_pct
+            }
+          : null;
+
         const chart = new CandlestickChart(slot, {
           ticker: item.ticker,
           timeframe: tf,
@@ -310,6 +329,7 @@ export class OverviewView {
           candles: item.candles || [],
           levels,
           spot_price: spot,
+          ext_quote: extQuote,
           as_of_date: item.as_of_date || '',
           onTimeframeChange: (nextTf) => this.handleTickerTimeframeChange(item.ticker, nextTf)
         });

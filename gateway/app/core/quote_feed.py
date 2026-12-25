@@ -27,6 +27,10 @@ class QuoteItem(BaseModel):
     prev_close: Optional[float] = None
     day_high: Optional[float] = None
     day_low: Optional[float] = None
+    ext_session: Optional[str] = None
+    ext_price: Optional[float] = None
+    ext_change: Optional[float] = None
+    ext_change_pct: Optional[float] = None
     updated_at: str
     is_stale: bool = False
 
@@ -37,6 +41,85 @@ class WatchlistQuotesResponse(BaseModel):
     quotes: Dict[str, QuoteItem] = Field(default_factory=dict)
 
 
+def extract_extended_hours_quote(
+    meta: Dict[str, Any],
+    timestamps: List[int],
+    closes: List[Any],
+    now_ts: Optional[float] = None,
+) -> Dict[str, Any]:
+    """Extract Pre-Market ('PRE') or After-Hours ('POST') quote when outside RTH."""
+    empty = {
+        "ext_session": None,
+        "ext_price": None,
+        "ext_change": None,
+        "ext_change_pct": None,
+    }
+    if not meta or not timestamps or not closes:
+        return empty
+
+    ctp = meta.get("currentTradingPeriod") or {}
+    pre = ctp.get("pre") or {}
+    regular = ctp.get("regular") or {}
+    post = ctp.get("post") or {}
+
+    reg_start = regular.get("start")
+    reg_end = regular.get("end")
+    pre_start = pre.get("start")
+    post_end = post.get("end")
+
+    if reg_start is None or reg_end is None:
+        return empty
+
+    ts_now = time.time() if now_ts is None else now_ts
+
+    # Hide extended-hours badge during active Regular Trading Hours
+    if reg_start <= ts_now < reg_end:
+        return empty
+
+    if pre_start is not None and pre_start <= ts_now < reg_start:
+        ext_session = "PRE"
+        start_bound = pre_start
+        end_bound = reg_start
+        end_inclusive = False
+    else:
+        ext_session = "POST"
+        start_bound = reg_end
+        end_bound = post_end
+        end_inclusive = True
+
+    ext_price_raw: Optional[float] = None
+    limit = min(len(timestamps), len(closes))
+    for i in range(limit - 1, -1, -1):
+        ts = timestamps[i]
+        c = closes[i]
+        if ts is None or c is None:
+            continue
+        if ts < start_bound:
+            break
+        if end_bound is not None:
+            if end_inclusive and ts > end_bound:
+                continue
+            if not end_inclusive and ts >= end_bound:
+                continue
+        ext_price_raw = float(c)
+        break
+
+    if ext_price_raw is None:
+        return empty
+
+    ref_raw = meta.get("regularMarketPrice") or meta.get("previousClose") or meta.get("chartPreviousClose")
+    ref_float = float(ref_raw) if ref_raw else ext_price_raw
+    ext_change = round(ext_price_raw - ref_float, 2)
+    ext_change_pct = round(((ext_price_raw - ref_float) / ref_float) * 100.0, 2) if ref_float > 0 else 0.0
+
+    return {
+        "ext_session": ext_session,
+        "ext_price": round(ext_price_raw, 2),
+        "ext_change": ext_change,
+        "ext_change_pct": ext_change_pct,
+    }
+
+
 def clear_quote_cache() -> None:
     global _QUOTE_CACHE
     _QUOTE_CACHE.clear()
@@ -44,7 +127,7 @@ def clear_quote_cache() -> None:
 
 async def fetch_single_quote(client: httpx.AsyncClient, ticker: str) -> Optional[Dict[str, Any]]:
     clean_sym = ticker.strip().upper().replace("$", "")
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{clean_sym}"
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{clean_sym}?range=1d&interval=1m&includePrePost=true"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         "Accept": "application/json"
@@ -60,7 +143,10 @@ async def fetch_single_quote(client: httpx.AsyncClient, ticker: str) -> Optional
         if not result:
             return None
 
-        meta = result[0].get("meta", {})
+        res0 = result[0]
+        meta = res0.get("meta", {})
+        timestamps = res0.get("timestamp") or []
+        closes = (res0.get("indicators", {}).get("quote") or [{}])[0].get("close") or []
         price = meta.get("regularMarketPrice") or meta.get("chartPreviousClose")
         prev_close = meta.get("previousClose") or meta.get("chartPreviousClose") or price
 
@@ -72,6 +158,7 @@ async def fetch_single_quote(client: httpx.AsyncClient, ticker: str) -> Optional
         change = round(p_float - prev_float, 4)
         change_pct = round((change / prev_float) * 100, 2) if prev_float > 0 else 0.0
 
+        ext_info = extract_extended_hours_quote(meta, timestamps, closes)
         now_iso = datetime.now(timezone.utc).isoformat()
         return {
             "ticker": clean_sym,
@@ -81,6 +168,7 @@ async def fetch_single_quote(client: httpx.AsyncClient, ticker: str) -> Optional
             "prev_close": round(prev_float, 2) if prev_float else None,
             "day_high": round(float(meta["regularMarketDayHigh"]), 2) if meta.get("regularMarketDayHigh") is not None else None,
             "day_low": round(float(meta["regularMarketDayLow"]), 2) if meta.get("regularMarketDayLow") is not None else None,
+            **ext_info,
             "updated_at": now_iso,
             "is_stale": False
         }

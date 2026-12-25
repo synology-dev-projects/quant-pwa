@@ -365,6 +365,71 @@ import('../src/tabs/watchlist_view.js').then(async ({ WatchlistView }) => {
   assert.equal(lockScreenShown, true, 'Clicking unlock triggers lockScreen.show()');
   console.log('  ✓ PASS: 401 Session Expired renders inline recovery card and triggers lock screen');
 
+  console.log('\n--- TEST 9: Extended-Hours (PM/AH) Rendering & In-Place Updates ---');
+  const extGrid = { innerHTML: '', querySelectorAll: () => [] };
+  const extBadge = { textContent: '' };
+  watchlistView.watchlists = [
+    {
+      id: 'ext_wl',
+      name: 'Ext Watchlist',
+      tickers: [{ ticker: 'NVDA', indices: ['S&P 500'] }]
+    }
+  ];
+  watchlistView.selectedWatchlistId = 'ext_wl';
+  watchlistView.quotes = {
+    NVDA: {
+      ticker: 'NVDA',
+      price: 218.50,
+      change: 3.50,
+      change_pct: 1.63,
+      ext_session: 'POST',
+      ext_price: 220.10,
+      ext_change: 1.60,
+      ext_change_pct: 0.73
+    }
+  };
+  watchlistView.container = {
+    querySelector: (sel) => {
+      if (sel === '#watchlistGrid') return extGrid;
+      if (sel === '#watchlistCountBadge') return extBadge;
+      return null;
+    }
+  };
+  watchlistView.renderTickers();
+  assert(extGrid.innerHTML.includes('extPrice_NVDA'), 'Renders extPrice_NVDA slot');
+  assert(extGrid.innerHTML.includes('extChange_NVDA'), 'Renders extChange_NVDA slot');
+  assert(extGrid.innerHTML.includes('AH'), 'Displays AH label for POST session');
+  assert(extGrid.innerHTML.includes('$220.10'), 'Displays extended price $220.10');
+  assert(extGrid.innerHTML.includes('+0.73%'), 'Displays extended % change +0.73%');
+
+  const mockExtPriceEl = { innerHTML: '', className: '' };
+  const mockExtChangeEl = { textContent: '', className: '' };
+  watchlistView.container = {
+    querySelector: (sel) => {
+      if (sel === '#extPrice_NVDA') return mockExtPriceEl;
+      if (sel === '#extChange_NVDA') return mockExtChangeEl;
+      return null;
+    }
+  };
+
+  // Switch to PRE session
+  watchlistView.quotes.NVDA.ext_session = 'PRE';
+  watchlistView.quotes.NVDA.ext_price = 216.25;
+  watchlistView.quotes.NVDA.ext_change_pct = -1.03;
+  watchlistView.updatePriceDisplays({ NVDA: 218.50 });
+  assert(mockExtPriceEl.innerHTML.includes('PM'), 'Switches badge to PM for PRE session');
+  assert(mockExtPriceEl.innerHTML.includes('$216.25'), 'Updates extended price in-place');
+  assert.equal(mockExtChangeEl.textContent, '-1.03%', 'Updates extended % change in-place');
+  assert.equal(mockExtChangeEl.className, 'watchlist-ext-change negative', 'Applies negative polarity class');
+
+  // Switch back to RTH (ext_session = null) -> hides extended line
+  watchlistView.quotes.NVDA.ext_session = null;
+  watchlistView.quotes.NVDA.ext_price = null;
+  watchlistView.updatePriceDisplays({ NVDA: 218.50 });
+  assert(mockExtPriceEl.className.includes('is-empty'), 'Hides ext price line during active RTH');
+  assert(mockExtChangeEl.className.includes('is-empty'), 'Hides ext change line during active RTH');
+  console.log('  ✓ PASS: Extended-hours PM/AH badges render and toggle cleanly during live polling');
+
   console.log('\n==================================================================');
   console.log('  ALL WATCHLIST VIEW TESTS PASSED (100% GREEN)');
   console.log('==================================================================');

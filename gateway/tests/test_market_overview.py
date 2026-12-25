@@ -106,3 +106,138 @@ def test_market_candles_validation_and_batch(monkeypatch):
     with pytest.raises(HTTPException) as exc_sym:
         asyncio.run(get_market_candles(tickers="SPX;DROP", timeframe="daily"))
     assert exc_sym.value.status_code == 400
+
+
+def test_market_candles_extended_hours_preserves_rth_bars(monkeypatch):
+    _MARKET_CANDLES_CACHE.clear()
+
+    # 2024-11-22 09:30 ET = 1732285800, 09:35 ET = 1732286100, 16:00 ET = 1732309200, 16:30 ET = 1732311000
+    pre_ts = 1732284000   # 09:00 ET (pre-market)
+    rth1_ts = 1732285800  # 09:30 ET
+    rth2_ts = 1732286100  # 09:35 ET
+    post_ts = 1732311000  # 16:30 ET (after-hours)
+
+    class FakeResp:
+        status_code = 200
+
+        def json(self):
+            return {
+                "chart": {
+                    "result": [
+                        {
+                            "meta": {
+                                "regularMarketPrice": 504.0,
+                                "chartPreviousClose": 500.0,
+                                "currentTradingPeriod": {
+                                    "pre": {"start": 1732266000, "end": rth1_ts},
+                                    "regular": {"start": rth1_ts, "end": 1732309200},
+                                    "post": {"start": 1732309200, "end": 1732323600},
+                                },
+                            },
+                            "timestamp": [pre_ts, rth1_ts, rth2_ts, post_ts],
+                            "indicators": {
+                                "quote": [
+                                    {
+                                        "open": [499.0, 500.0, 502.0, 506.0],
+                                        "high": [500.0, 503.0, 505.0, 507.0],
+                                        "low": [498.5, 499.0, 501.0, 505.5],
+                                        "close": [499.5, 502.0, 504.0, 506.5],
+                                        "volume": [100, 1000, 2000, 300],
+                                    }
+                                ]
+                            },
+                        }
+                    ]
+                }
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, headers=None):
+            return FakeResp()
+
+    monkeypatch.setattr("app.routers.market_overview.httpx.AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr("app.core.quote_feed.time.time", lambda: 1732312000.0)
+
+    body = asyncio.run(get_market_candles(tickers="QQQ", timeframe="intraday"))
+    res = body.results[0]
+    # RTH-only candles preserved (no pre/post bars plotted)
+    assert len(res.candles) == 2
+    assert res.candles[0].datetime == "09:30"
+    assert res.candles[-1].datetime == "09:35"
+    # Extended-hours quote populated for header badge
+    assert res.ext_session == "POST"
+    assert res.ext_price == 506.5
+    assert res.ext_change == 2.5
+    assert res.ext_change_pct == pytest.approx(0.5, abs=0.01)
+
+
+def test_market_candles_daily_enriches_extended_hours(monkeypatch):
+    _MARKET_CANDLES_CACHE.clear()
+
+    class FakeResp:
+        status_code = 200
+
+        def json(self):
+            return {
+                "chart": {
+                    "result": [
+                        {
+                            "meta": {"chartPreviousClose": 500.0},
+                            "timestamp": [1732200000, 1732286400],
+                            "indicators": {
+                                "quote": [
+                                    {
+                                        "open": [498.0, 501.0],
+                                        "high": [502.0, 505.0],
+                                        "low": [497.0, 500.0],
+                                        "close": [500.0, 504.0],
+                                        "volume": [10000, 12000],
+                                    }
+                                ]
+                            },
+                        }
+                    ]
+                }
+            }
+
+    class FakeAsyncClient:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return False
+
+        async def get(self, url, headers=None):
+            return FakeResp()
+
+    async def fake_batch_quotes(symbols):
+        return {
+            "QQQ": {
+                "ext_session": "PRE",
+                "ext_price": 507.25,
+                "ext_change": 3.25,
+                "ext_change_pct": 0.64,
+            }
+        }
+
+    monkeypatch.setattr("app.routers.market_overview.httpx.AsyncClient", FakeAsyncClient)
+    monkeypatch.setattr("app.routers.market_overview.get_batch_quotes", fake_batch_quotes)
+
+    body = asyncio.run(get_market_candles(tickers="QQQ", timeframe="daily"))
+    res = body.results[0]
+    assert res.ext_session == "PRE"
+    assert res.ext_price == 507.25
+    assert res.ext_change == 3.25
+    assert res.ext_change_pct == 0.64

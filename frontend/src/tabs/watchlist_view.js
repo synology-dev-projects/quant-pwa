@@ -703,6 +703,27 @@ export class WatchlistView {
         wallsHtml = `<span class="wl-walls-cell" title="Call Wall $${cw.toFixed(0)} / Put Wall $${pw.toFixed(0)}"><em class="cw">${cwDist}</em> / <em class="pw">${pwDist}</em></span>`;
       }
 
+      const hasExt = Boolean(hasQuote && q.ext_session && typeof q.ext_price === 'number');
+      const extLabel = q?.ext_session === 'PRE' ? 'PM' : 'AH';
+      const extSessionClass = q?.ext_session === 'PRE' ? 'pre' : 'post';
+      const extPriceStr = hasExt
+        ? `$${q.ext_price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : '';
+      let extChangeClass = 'neutral';
+      let extChangeStr = '';
+      if (hasExt && typeof q.ext_change_pct === 'number') {
+        if (q.ext_change_pct > 0) {
+          extChangeClass = 'positive';
+          extChangeStr = `+${q.ext_change_pct.toFixed(2)}%`;
+        } else if (q.ext_change_pct < 0) {
+          extChangeClass = 'negative';
+          extChangeStr = `${q.ext_change_pct.toFixed(2)}%`;
+        } else {
+          extChangeClass = 'neutral';
+          extChangeStr = '0.00%';
+        }
+      }
+
       return `
         <tr class="watchlist-table-row" data-ticker="${t.ticker}" title="Open ${t.ticker} in Cockpit">
           <td class="col-ticker">
@@ -711,10 +732,14 @@ export class WatchlistView {
           <td class="col-num">
             <div class="watchlist-card-price" id="watchlistPrice_${t.ticker}">
               <span class="watchlist-spot-price" id="spotPrice_${t.ticker}">${displayPrice}</span>
+              <span class="watchlist-ext-line${hasExt ? '' : ' is-empty'}" id="extPrice_${t.ticker}">${hasExt ? `<span class="wl-ext-tag ${extSessionClass}">${extLabel}</span> <span class="wl-ext-val">${extPriceStr}</span>` : ''}</span>
             </div>
           </td>
           <td class="col-num">
-            <span class="watchlist-change-badge ${changeClass}" id="changeBadge_${t.ticker}">${displayChange}</span>
+            <div class="watchlist-change-stack">
+              <span class="watchlist-change-badge ${changeClass}" id="changeBadge_${t.ticker}">${displayChange}</span>
+              <span class="watchlist-ext-change ${extChangeClass}${hasExt ? '' : ' is-empty'}" id="extChange_${t.ticker}">${extChangeStr}</span>
+            </div>
           </td>
           <td class="col-regime">${regimeHtml}</td>
           <td class="col-num"><span class="wl-cp-val">${cpStr}</span></td>
@@ -917,6 +942,41 @@ export class WatchlistView {
         } else {
           badgeEl.className = 'watchlist-change-badge neutral';
           badgeEl.textContent = '0.00%';
+        }
+      }
+
+      const extPriceEl = this.container?.querySelector?.(`#extPrice_${ticker}`);
+      const extChangeEl = this.container?.querySelector?.(`#extChange_${ticker}`);
+      const hasExt = Boolean(q.ext_session && typeof q.ext_price === 'number');
+
+      if (extPriceEl) {
+        if (hasExt) {
+          const extLabel = q.ext_session === 'PRE' ? 'PM' : 'AH';
+          const extSessionClass = q.ext_session === 'PRE' ? 'pre' : 'post';
+          const extPriceStr = `$${q.ext_price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+          extPriceEl.className = 'watchlist-ext-line';
+          extPriceEl.innerHTML = `<span class="wl-ext-tag ${extSessionClass}">${extLabel}</span> <span class="wl-ext-val">${extPriceStr}</span>`;
+        } else {
+          extPriceEl.className = 'watchlist-ext-line is-empty';
+          extPriceEl.innerHTML = '';
+        }
+      }
+
+      if (extChangeEl) {
+        if (hasExt && typeof q.ext_change_pct === 'number') {
+          if (q.ext_change_pct > 0) {
+            extChangeEl.className = 'watchlist-ext-change positive';
+            extChangeEl.textContent = `+${q.ext_change_pct.toFixed(2)}%`;
+          } else if (q.ext_change_pct < 0) {
+            extChangeEl.className = 'watchlist-ext-change negative';
+            extChangeEl.textContent = `${q.ext_change_pct.toFixed(2)}%`;
+          } else {
+            extChangeEl.className = 'watchlist-ext-change neutral';
+            extChangeEl.textContent = '0.00%';
+          }
+        } else {
+          extChangeEl.className = 'watchlist-ext-change neutral is-empty';
+          extChangeEl.textContent = '';
         }
       }
     });
