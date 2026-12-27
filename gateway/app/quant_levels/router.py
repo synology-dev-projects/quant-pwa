@@ -187,7 +187,8 @@ async def get_quant_levels_dates(ticker: str = "SPX"):
 @router.get("/data", response_model=QuantLevelDataResponse)
 async def get_quant_levels_data(
     ticker: str = "SPX",
-    as_of_date: Optional[str] = None
+    as_of_date: Optional[str] = None,
+    source: str = "te",
 ):
     """
     Fetches structured quant levels strictly locked to ticker SPX, enriched with live spot prices,
@@ -462,18 +463,14 @@ async def get_quant_levels_data(
         sell_levels_count=sell_count
     )
 
-    return QuantLevelDataResponse(
-        status="ok",
-        ticker=clean_ticker,
-        as_of_date=str(target_date) if target_date else None,
-        available_dates=available_dates,
-        spot_price=spot_price,
-        spot_type=spot_type,
-        spot_label=spot_label,
-        summary=summary,
-        levels=items,
-        macro_context=macro_context,
-        conviction_context=conviction_context
+    from app.quant_levels.model_service import resolve_quant_levels_response
+    return resolve_quant_levels_response(
+        source=source, ticker=clean_ticker, as_of_date=str(target_date) if target_date else None,
+        available_dates=available_dates, spot_price=spot_price, ref_spot=ref_spot,
+        spot_type=spot_type, spot_label=spot_label, te_summary=summary, te_items=items,
+        macro_context=macro_context, conviction_context=conviction_context,
+        gex_data=gex_data if "gex_data" in locals() else None,
+        quotes=active_quotes if "active_quotes" in locals() else None,
     )
 
 

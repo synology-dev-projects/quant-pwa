@@ -11,6 +11,7 @@
 
 import { fetchWithAuth, AppState } from '../state.js';
 import { CandlestickChart } from '../components/candlestick_chart.js';
+import { bindModelToggle, renderModelToggleHtml, renderShadowComparisonRibbon } from '../components/levels_model_toggle.js';
 
 export function sanitizeComment(raw) {
   if (raw == null) return '';
@@ -104,6 +105,7 @@ export class LevelsView {
             </div>
           </div>
           <div class="levels-controls levels-controls-group">
+            ${renderModelToggleHtml(this.levelSource || 'te')}
             <button type="button" class="levels-step-btn levels-alert-toggle-btn active" id="levelsAlertToggleBtn" title="Toggle SPX Level Proximity Alerts"><span class="alert-icon">🔔</span> <span class="alert-label">ALERTS ON</span></button>
             <button type="button" class="levels-step-btn" id="levelsPrevBtn" title="Previous Session">◄ Prev</button>
             <input type="date" class="levels-date-picker" id="levelsDatePicker" max="${new Date().toISOString().split('T')[0]}" aria-label="Select Date">
@@ -128,10 +130,8 @@ export class LevelsView {
         <!-- Cross-Asset Macro Correlation Ribbon (VIX & 10Y Yield) -->
         <div class="levels-macro-ribbon" id="levelsMacroRibbon" style="display: none;"></div>
 
-        <!-- 4-Card Move Conviction Suite (GEX, Breadth, Flow, Vol Term Structure) -->
         <div class="levels-conviction-section" id="levelsConvictionSection" style="display: none;"></div>
-
-        <!-- Content Mount Target -->
+        <div class="levels-shadow-ribbon" id="levelsShadowRibbon" style="display: none;"></div>
         <div id="levelsContentMount">
           <div class="levels-empty-state">
             <p class="levels-empty-title">Loading SPX Quant Levels...</p>
@@ -178,6 +178,7 @@ export class LevelsView {
       });
     }
 
+    bindModelToggle(this.container, (nextSource) => { this.levelSource = nextSource; this.loadLevelsData(); });
     const datePicker = this.container.querySelector('#levelsDatePicker');
     if (datePicker) {
       datePicker.addEventListener('change', (e) => {
@@ -978,10 +979,8 @@ export class LevelsView {
     if (!mount) return;
 
     this.isLoading = true;
-    let url = `/api/quant-levels/data?ticker=${this.ticker}`;
-    if (this.selectedDate) {
-      url += `&as_of_date=${encodeURIComponent(this.selectedDate)}`;
-    }
+    let url = `/api/quant-levels/data?ticker=${this.ticker}&source=${encodeURIComponent(this.levelSource || 'te')}`;
+    if (this.selectedDate) url += `&as_of_date=${encodeURIComponent(this.selectedDate)}`;
 
     try {
       const resp = await fetchWithAuth(url);
@@ -993,6 +992,7 @@ export class LevelsView {
       this.currentData = data;
       this.renderMacroRibbon(data.macro_context);
       this.renderConvictionSection(data.conviction_context);
+      renderShadowComparisonRibbon(this.container?.querySelector('#levelsShadowRibbon'), data.shadow_comparison);
 
       if (data.status === 'empty' || !data.levels || data.levels.length === 0) {
         this.renderEmptyState(mount, data.message || 'No SPX quant levels recorded for this date.');
@@ -1122,10 +1122,8 @@ export class LevelsView {
   }
 
   async refreshLiveData() {
-    let dataUrl = `/api/quant-levels/data?ticker=${this.ticker}`;
-    if (this.selectedDate) {
-      dataUrl += `&as_of_date=${encodeURIComponent(this.selectedDate)}`;
-    }
+    let dataUrl = `/api/quant-levels/data?ticker=${this.ticker}&source=${encodeURIComponent(this.levelSource || 'te')}`;
+    if (this.selectedDate) dataUrl += `&as_of_date=${encodeURIComponent(this.selectedDate)}`;
     const resp = await fetchWithAuth(dataUrl);
     if (!resp || !resp.ok) return;
     const data = await resp.json();

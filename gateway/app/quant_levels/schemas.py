@@ -38,6 +38,9 @@ class QuantLevelItem(BaseModel):
     relative_position: str  # "ABOVE_SPOT", "BELOW_SPOT", or "AT_SPOT"
     is_immediate_support: bool = False
     is_immediate_resistance: bool = False
+    prob_close_above: Optional[float] = None
+    prob_close_below: Optional[float] = None
+    raw_iv_prob_above: Optional[float] = None
 
 
 class MacroItem(BaseModel):
@@ -122,9 +125,21 @@ class QuantLevelSummary(BaseModel):
     sell_levels_count: int
 
 
+class ShadowComparisonSummary(BaseModel):
+    te_count: int = 0
+    model_count: int = 0
+    mae_pts: Optional[float] = None
+    match_5pt_pct: float = 0.0
+    match_10pt_pct: float = 0.0
+    iv_annual: Optional[float] = None
+    net_gex_z: Optional[float] = None
+    model_levels: List[QuantLevelItem] = []
+
+
 class QuantLevelDataResponse(BaseModel):
     status: str
     ticker: str
+    source: str = "te"
     as_of_date: Optional[str] = None
     available_dates: List[str] = []
     spot_price: Optional[float] = None
@@ -134,6 +149,7 @@ class QuantLevelDataResponse(BaseModel):
     levels: List[QuantLevelItem] = []
     macro_context: Optional[MacroCorrelationContext] = None
     conviction_context: Optional[MoveConvictionContext] = None
+    shadow_comparison: Optional[ShadowComparisonSummary] = None
     message: Optional[str] = None
 
 
