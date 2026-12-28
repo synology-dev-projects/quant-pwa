@@ -1002,14 +1002,13 @@ def cmd_promote_prod(args):
     if bump_script.exists():
         print("🏷️  [AUTO-BUMP] Executing version & daily build incrementation for quant-pwa...")
         bump_res = subprocess.run([sys.executable, str(bump_script)], cwd=str(quant_pwa_root), capture_output=True, text=True)
-        if bump_res.returncode == 0:
-            print(f"   {bump_res.stdout.strip()}")
-            subprocess.run(["git", "add", "version.json", "gateway/app/config.py", "frontend/src/components/settings_modal.js", "frontend/sw.js", "frontend/index.html"], cwd=str(quant_pwa_root))
-            subprocess.run(["git", "commit", "-m", "chore(release): auto-increment version and build number"], cwd=str(quant_pwa_root))
-            # Suppress redundant staging push during production promotion (push_fleet deploys directly to master)
-            # subprocess.run(["git", "push", "origin", "develop2"], cwd=str(quant_pwa_root))
-        else:
-            print(f"   [WARN] Auto-bump failed: {bump_res.stderr}", file=sys.stderr)
+        if bump_res.returncode != 0:
+            sys.exit(f"[STOP] [AUTO-BUMP FAILED] {bump_res.stderr or bump_res.stdout}")
+        print(f"   {bump_res.stdout.strip()}")
+        subprocess.run(["git", "add", "version.json", "gateway/app/config.py", "frontend/src/components/settings_modal.js", "frontend/sw.js", "frontend/index.html"], cwd=str(quant_pwa_root), check=True)
+        commit_res = subprocess.run(["git", "commit", "-m", "chore(release): auto-increment version and build number"], cwd=str(quant_pwa_root), capture_output=True, text=True)
+        if commit_res.returncode != 0:
+            sys.exit(f"[STOP] [AUTO-BUMP COMMIT FAILED] {(commit_res.stderr or commit_res.stdout).strip()}")
 
     # Merge develop2 into master across active repos (loaded from system-map.yaml SSOT + quant-architecture)
     repos_to_sync = [
