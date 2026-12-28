@@ -1,10 +1,12 @@
 import sys
 from pathlib import Path
 
-# Allow running offline without live TimescaleDB
-COMMON_WT = Path(__file__).resolve().parents[4] / "common-lib" / "FEAT-004"
-if COMMON_WT.exists() and str(COMMON_WT) not in sys.path:
-    sys.path.insert(0, str(COMMON_WT))
+# Allow running offline in a local worktree without live common-lib mount
+_parents = Path(__file__).resolve().parents
+if len(_parents) > 4:
+    COMMON_WT = _parents[4] / "common-lib" / "FEAT-004"
+    if COMMON_WT.exists() and str(COMMON_WT) not in sys.path:
+        sys.path.insert(0, str(COMMON_WT))
 
 
 def test_model_service_builds_levels_and_shadow_comparison():
