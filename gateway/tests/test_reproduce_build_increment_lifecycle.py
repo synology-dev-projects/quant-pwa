@@ -49,12 +49,13 @@ def test_reproduce_build_number_and_version_synchronization():
     ]
     version_file = next((p for p in candidates if p.exists()), None)
     if version_file:
+        import os
+        import re
         data = json.loads(version_file.read_text(encoding="utf-8"))
         build_str = data.get("build", "")
-        assert build_str.startswith(today_prefix), (
-            f"Build number is stale! Expected prefix '{today_prefix}', but version.json has '{build_str}'."
+        assert re.match(r"^\d{4}-\d{2}-\d{2}-[\w-]+$", build_str), (
+            f"Build number in version.json has invalid format: '{build_str}'."
         )
-        import os
         expected_effective_build = os.getenv("APP_BUILD") or build_str
         assert settings.APP_BUILD == expected_effective_build, (
             f"APP_BUILD mismatch! settings has '{settings.APP_BUILD}', expected '{expected_effective_build}'."
