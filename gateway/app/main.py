@@ -160,59 +160,17 @@ app.include_router(mcp_router)
 app.add_api_route("/sse", mcp_sse_endpoint, methods=["GET", "POST"], tags=["MCP Server"], include_in_schema=False)
 app.add_api_route("/messages", mcp_post_message, methods=["GET", "POST"], tags=["MCP Server"], include_in_schema=False)
 
-# Mount Ticker Cockpit Router (Protected by 6-Hour Session Token Auth)
-app.include_router(
-    cockpit_router,
-    prefix="/api/cockpit",
-    dependencies=[Depends(get_current_user)]
-)
-
-# Mount Options Flow Ingestion Status Router
-app.include_router(
-    flow_status_router,
-    prefix="/api/flow"
-)
-
-# Mount Options Flow Aggregates Router
+app.include_router(cockpit_router, prefix="/api/cockpit", dependencies=[Depends(get_current_user)])
+app.include_router(flow_status_router, prefix="/api/flow")
 app.include_router(flow_aggregate_router)
-
-# Mount Quant Levels Ingestion Status Router
-app.include_router(
-    quant_levels_status_router,
-    prefix="/api/quant-levels"
-)
-
-# Mount GEX/DEX Snapshot Ingestion Status Router
-app.include_router(
-    snapshot_status_router,
-    prefix="/api/snapshot"
-)
-
-# Mount Market Confluence Scanner Router
+app.include_router(quant_levels_status_router, prefix="/api/quant-levels")
+app.include_router(snapshot_status_router, prefix="/api/snapshot")
 app.include_router(scanner_router)
-
-# Mount Confluence Radar Unified Table Router
 app.include_router(radar_router)
-
-# Mount Pipelines & DAG Dependency Management Router
-app.include_router(
-    pipelines_router,
-    prefix="/api/pipelines"
-)
-
-# Mount Watchlists Management Router
+app.include_router(pipelines_router, prefix="/api/pipelines")
 app.include_router(watchlists_router)
-
-# Mount Economic Events & Macro RAG Feed Router
 app.include_router(economic_events_router)
-
-# Mount Market Overview Candlesticks & VWAP Router
-app.include_router(
-    market_overview_router,
-    prefix="/api/market"
-)
-
-# Mount Sector Rotation RRG, Performance & Momentum Router
+app.include_router(market_overview_router, prefix="/api/market")
 app.include_router(sectors_router)
 
 
