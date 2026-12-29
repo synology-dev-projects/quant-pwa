@@ -2,6 +2,7 @@ import asyncio
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
+import pytest
 import yaml
 
 from app.core import quote_feed
@@ -15,6 +16,7 @@ def _load_gateway_service():
     return data["services"]["quant-gateway"]
 
 
+@pytest.mark.host_only
 def test_prod_gateway_does_not_run_uvicorn_reload():
     svc = _load_gateway_service()
     cmd = svc.get("command", [])
@@ -22,6 +24,7 @@ def test_prod_gateway_does_not_run_uvicorn_reload():
     assert "--reload" not in cmd_str, f"Production quant-gateway must not use --reload: {cmd_str}"
 
 
+@pytest.mark.host_only
 def test_prod_gateway_has_autoheal_label_and_boot_grace():
     svc = _load_gateway_service()
     labels = svc.get("labels") or {}
