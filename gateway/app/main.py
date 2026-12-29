@@ -35,6 +35,7 @@ from app.routers.pipelines_router import router as pipelines_router
 from app.routers.watchlists import router as watchlists_router
 from app.routers.economic_events import router as economic_events_router
 from app.routers.market_overview import router as market_overview_router
+from app.routers.sectors import router as sectors_router
 from app.engine.service import gexdex_service
 from app.engine.level_alert_monitor import level_alert_monitor
 from app.engine.ibkr_cache_warmer import ibkr_cache_warmer
@@ -210,6 +211,9 @@ app.include_router(
     market_overview_router,
     prefix="/api/market"
 )
+
+# Mount Sector Rotation RRG, Performance & Momentum Router
+app.include_router(sectors_router)
 
 
 

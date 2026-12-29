@@ -5,6 +5,7 @@ import { CockpitView } from './tabs/cockpit_view.js?v=38';
 import { RadarView } from './tabs/radar_view.js?v=38';
 import { FlowView } from './tabs/flow_view.js?v=38';
 import { WatchlistView } from './tabs/watchlist_view.js?v=39';
+import { SectorsView } from './tabs/sectors_view.js?v=3';
 import { Lightbox } from './components/lightbox.js?v=30';
 import { LockScreen } from './components/lock_screen.js?v=30';
 import { SettingsModal } from './components/settings_modal.js?v=38';
@@ -18,6 +19,7 @@ class App {
     this.radarView = new RadarView();
     this.flowView = new FlowView();
     this.watchlistView = new WatchlistView();
+    this.sectorsView = new SectorsView();
     this.lightbox = new Lightbox();
     window.quantLightbox = this.lightbox;
 
@@ -89,6 +91,9 @@ class App {
     if (this.flowView && AppState.getActiveTab() === 'flow') {
       this.flowView.loadFlowData();
     }
+    if (this.sectorsView && AppState.getActiveTab() === 'sectors') {
+      this.sectorsView.loadSectorData();
+    }
     if (this.watchlistView) {
       this.watchlistView.loadAvailableTickers();
       if (AppState.getActiveTab() === 'watchlists') {
@@ -117,6 +122,13 @@ class App {
       if (tabId === 'flow' && this.flowView) {
         if (!this.flowView.currentData) {
           this.flowView.loadFlowData();
+        }
+      }
+      if (tabId === 'sectors' && this.sectorsView) {
+        if (!this.sectorsView.currentData) {
+          this.sectorsView.loadSectorData();
+        } else {
+          this.sectorsView._redrawCharts();
         }
       }
       if (tabId === 'overview' && this.overviewView) {
@@ -182,9 +194,17 @@ class App {
       render: (container) => this.watchlistView.render(container)
     });
 
+    // 6. Sectors Rotation RRG Tab
+    this.tabManager.registerTab({
+      id: 'sectors',
+      title: 'Sectors',
+      iconSvg: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><line x1="3" y1="12" x2="21" y2="12"></line><line x1="12" y1="3" x2="12" y2="21"></line><circle cx="16" cy="8" r="2"></circle></svg>`,
+      render: (container) => this.sectorsView.render(container)
+    });
+
     // Activate initial tab from localStorage
     const savedTab = AppState.getActiveTab();
-    const validTabs = ['overview', 'flow', 'cockpit', 'radar', 'watchlists'];
+    const validTabs = ['overview', 'flow', 'cockpit', 'radar', 'watchlists', 'sectors'];
     const activeTab = validTabs.includes(savedTab) ? savedTab : 'overview';
     this.tabManager.switchTab(activeTab);
   }
