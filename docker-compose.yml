@@ -33,7 +33,9 @@ services:
         - quant-gateway-${CONTAINER_PREFIX:-prod}:latest
     container_name: quant-gateway-${CONTAINER_PREFIX:-prod}
     restart: unless-stopped
-    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/common_lib"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    labels:
+      - "autoheal=true"
     environment:
       - APP_VERSION=${APP_VERSION:-}
       - APP_BUILD=${APP_BUILD:-}
@@ -69,7 +71,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 5
-      start_period: 30s
+      start_period: 60s
     networks:
       quant-net:
         aliases:
