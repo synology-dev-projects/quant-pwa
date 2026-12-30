@@ -46,7 +46,7 @@ console.log('--- REPRODUCTION CHECK 3: CSS .radar-pill-badge Styling ---');
 const badgeCssMatch = cssContent.match(/\.radar-pill-badge\s*\{([^}]+)\}/);
 assert(badgeCssMatch, '.radar-pill-badge style rule must exist in radar.css');
 const badgeCss = badgeCssMatch[1];
-assert(badgeCss.includes('border-radius: 9999px') || badgeCss.includes('border-radius:9999px'), '.radar-pill-badge must have capsule border-radius: 9999px');
+assert(badgeCss.includes('border-radius: var(--bb-radius)') || badgeCss.includes('border-radius: 2px'), '.radar-pill-badge must have Bloomberg sharp border-radius: var(--bb-radius)');
 
 console.log('--- REPRODUCTION CHECK 4: CSS white-space nowrap on .radar-session-tag ---');
 const sessionTagMatch = cssContent.match(/\.radar-session-tag\s*\{([^}]+)\}/);

@@ -533,7 +533,7 @@ export class QuantChart {
 
       // Label Tag on First Panel
       ctx.fillStyle = color;
-      ctx.font = 'bold 9px sans-serif';
+      ctx.font = 'bold 9px "JetBrains Mono", monospace';
       ctx.textAlign = 'left';
       ctx.fillText(`${label} $${strikeVal.toFixed(2)}`, lefts[0] + 4, y - 3);
       ctx.restore();
@@ -564,8 +564,8 @@ export class QuantChart {
     ctx.resetTransform();
     ctx.scale(dpr, dpr);
 
-    // Deep Dark Navy Background
-    ctx.fillStyle = '#0a0e17';
+    // Bloomberg Terminal Void Background
+    ctx.fillStyle = '#05080f';
     ctx.fillRect(0, 0, displayW, displayH);
 
     const paddingTop = isMobile ? 24 : 45;
@@ -632,7 +632,7 @@ export class QuantChart {
       const p2_center = p2_left + panelW / 2;
 
       // Panel Backgrounds
-      ctx.fillStyle = '#0f1422';
+      ctx.fillStyle = '#070b14';
       ctx.fillRect(p1_left, paddingTop, panelW, chartH);
       ctx.fillRect(p2_left, paddingTop, panelW, chartH);
 
@@ -644,15 +644,15 @@ export class QuantChart {
 
       // Subtitles
       const subY = isMobile ? displayH - 8 : displayH - 12;
-      ctx.font = isMobile ? 'bold 9.5px system-ui, sans-serif' : 'bold 11px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = '#e2e8f0';
+      ctx.font = isMobile ? 'bold 9.5px "JetBrains Mono", monospace' : 'bold 11px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#fbbf24';
       ctx.textAlign = 'center';
       ctx.fillText('Gamma Exposure (GEX)', p1_center, subY);
       ctx.fillText('Delta Exposure (DEX)', p2_center, subY);
 
       // CALLS / PUTS headers
       const headerY = isMobile ? paddingTop - 7 : paddingTop - 12;
-      ctx.font = isMobile ? 'bold 8.5px sans-serif' : 'bold 10px sans-serif';
+      ctx.font = isMobile ? 'bold 8.5px "JetBrains Mono", monospace' : 'bold 10px "JetBrains Mono", monospace';
       ctx.fillStyle = '#10b981';
       ctx.fillText('CALLS', p1_left + panelW * 0.25, headerY);
       ctx.fillStyle = '#f43f5e';
@@ -668,7 +668,7 @@ export class QuantChart {
         const centerY = y + barHeight / 2;
 
         ctx.save();
-        ctx.strokeStyle = '#172033';
+        ctx.strokeStyle = '#1e293b';
         ctx.lineWidth = 0.5;
         ctx.setLineDash([2, 4]);
         ctx.beginPath();
@@ -680,7 +680,7 @@ export class QuantChart {
         ctx.restore();
 
         if (this.hoveredStrike === s.strike) {
-          ctx.fillStyle = 'rgba(58, 134, 255, 0.18)';
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
           ctx.fillRect(0, y - 2, displayW, barHeight + 4);
         }
 
@@ -745,7 +745,7 @@ export class QuantChart {
       const maxVal = isGex ? maxGex : maxDex;
 
       // Panel Background & Border
-      ctx.fillStyle = '#0f1422';
+      ctx.fillStyle = '#070b14';
       ctx.fillRect(p_left, paddingTop, panelW, chartH);
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 1;
@@ -753,14 +753,14 @@ export class QuantChart {
 
       // Subtitle
       const subY = isMobile ? displayH - 8 : displayH - 12;
-      ctx.font = isMobile ? 'bold 10px system-ui, sans-serif' : 'bold 12px system-ui, -apple-system, sans-serif';
-      ctx.fillStyle = '#e2e8f0';
+      ctx.font = isMobile ? 'bold 10px "JetBrains Mono", monospace' : 'bold 12px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#fbbf24';
       ctx.textAlign = 'center';
       ctx.fillText(isGex ? 'Gamma Exposure (GEX) — Full Curve' : 'Delta Exposure (DEX) — Full Curve', p_center, subY);
 
       // CALLS / PUTS headers
       const headerY = isMobile ? paddingTop - 7 : paddingTop - 12;
-      ctx.font = isMobile ? 'bold 9px sans-serif' : 'bold 11px sans-serif';
+      ctx.font = isMobile ? 'bold 9px "JetBrains Mono", monospace' : 'bold 11px "JetBrains Mono", monospace';
       ctx.fillStyle = isGex ? '#10b981' : '#22d3ee';
       ctx.fillText('CALLS (Left of 0)', p_left + panelW * 0.25, headerY);
       ctx.fillStyle = isGex ? '#f43f5e' : '#fb923c';
@@ -772,7 +772,7 @@ export class QuantChart {
         const centerY = y + barHeight / 2;
 
         ctx.save();
-        ctx.strokeStyle = '#172033';
+        ctx.strokeStyle = '#1e293b';
         ctx.lineWidth = 0.5;
         ctx.setLineDash([2, 4]);
         ctx.beginPath();
@@ -782,7 +782,7 @@ export class QuantChart {
         ctx.restore();
 
         if (this.hoveredStrike === s.strike) {
-          ctx.fillStyle = 'rgba(58, 134, 255, 0.18)';
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
           ctx.fillRect(0, y - 2, displayW, barHeight + 4);
         }
 

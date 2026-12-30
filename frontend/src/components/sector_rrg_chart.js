@@ -55,7 +55,7 @@ export class SectorRrgChart {
     const ctx = this.canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.fillStyle = '#0b0f19';
+    ctx.fillStyle = '#05080f';
     ctx.fillRect(0, 0, width, height);
 
     const margin = { top: 24, right: 26, bottom: 38, left: 48 };
@@ -69,7 +69,7 @@ export class SectorRrgChart {
     const toY = (val) => margin.top + ((maxY - val) / (maxY - minY)) * plotH;
 
     // Subtle grid lines
-    ctx.strokeStyle = 'rgba(51, 65, 85, 0.32)';
+    ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 1;
     ctx.font = '10px "JetBrains Mono", monospace';
     ctx.fillStyle = '#64748b';

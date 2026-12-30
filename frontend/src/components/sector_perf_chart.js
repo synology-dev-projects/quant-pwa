@@ -38,7 +38,7 @@ export class SectorPerfChart {
     const ctx = this.canvas.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    ctx.fillStyle = '#0b0f19';
+    ctx.fillStyle = '#05080f';
     ctx.fillRect(0, 0, width, height);
 
     const dates = this.performance.dates || [];
@@ -46,7 +46,7 @@ export class SectorPerfChart {
     const activeSyms = Object.keys(series).filter((s) => this.visibleSymbols.has(s));
 
     if (!dates.length || !activeSyms.length) {
-      ctx.font = '13px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '11px "JetBrains Mono", monospace';
       ctx.fillStyle = '#64748b';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';

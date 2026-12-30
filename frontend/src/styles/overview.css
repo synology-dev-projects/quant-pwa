@@ -1,0 +1,257 @@
+/* Overview Tab (Candlestick Grid & Condensed Ticker Bar) — Bloomberg Terminal UI (tokens: 00-bloomberg-tokens.css) */
+
+.overview-container {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 12px 16px 32px;
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
+}
+
+.overview-toolbar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  background: #111827;
+  border: 1px solid #1f2937;
+  border-radius: var(--bb-radius);
+  padding: 12px 14px;
+}
+
+.overview-toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.overview-tf-toggle {
+  display: inline-flex;
+  background: var(--bb-bg-void);
+  border: 1px solid #1f2937;
+  border-radius: var(--bb-radius);
+  padding: 3px;
+  gap: 4px;
+}
+
+.overview-tf-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: none;
+  border-radius: var(--bb-radius);
+  background: transparent;
+  color: var(--bb-text-dim);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.overview-tf-btn.active {
+  background: var(--bb-border);
+  color: #22d3ee;
+  box-shadow: inset 0 0 0 1px rgba(34, 211, 238, 0.35);
+}
+
+.overview-refresh-btn {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: var(--bb-radius);
+  border: 1px solid #1f2937;
+  background: var(--bb-bg-void);
+  color: var(--bb-text-secondary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.overview-refresh-btn:hover {
+  border-color: #22d3ee;
+  color: var(--bb-text-primary);
+}
+
+.overview-tickers-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.overview-chips-list {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.overview-ticker-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: var(--bb-radius);
+  background: var(--bb-bg-void);
+  border: 1px solid var(--bb-border-strong);
+  color: var(--bb-text-primary);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.chip-remove-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--bb-text-dim);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.chip-remove-btn:hover {
+  color: var(--bb-bear);
+}
+
+.overview-add-form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+}
+
+.overview-add-input {
+  min-height: 44px;
+  width: 165px;
+  max-width: 100%;
+  padding: 6px 10px;
+  border-radius: var(--bb-radius);
+  border: 1px solid var(--bb-border-strong);
+  background: var(--bb-bg-void);
+  color: var(--bb-text-primary);
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.85rem;
+}
+
+.overview-add-btn {
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: var(--bb-radius);
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.14);
+  color: var(--bb-bull);
+  font-weight: 600;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.overview-charts-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  width: 100%;
+  min-width: 0;
+}
+
+.overview-chart-slot {
+  min-width: 0;
+  width: 100%;
+}
+
+.overview-chart-slot .candlestick-card {
+  margin: 0;
+  height: 100%;
+}
+
+.line-vwap {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  background: #22d3ee;
+  border-radius: 2px;
+}
+
+.overview-section {
+  width: 100%;
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .overview-charts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* === Overview Condensed Ticker Bar & Per-Chart Timeframe === */
+.overview-actions-compact {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.overview-chips-list {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 5px;
+  max-width: 100%;
+}
+.overview-chips-list::-webkit-scrollbar { display: none; }
+.overview-ticker-chip {
+  min-height: 28px;
+  padding: 2px 8px;
+  font-size: 11px;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.overview-add-input {
+  min-height: 34px;
+  width: 96px;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.overview-add-btn,
+.overview-refresh-btn {
+  min-height: 34px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+@media (max-width: 640px) {
+  .overview-tickers-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+  .overview-actions-compact {
+    justify-content: space-between;
+  }
+  .overview-add-form {
+    flex: 1;
+  }
+  .overview-add-input {
+    flex: 1;
+    width: auto;
+  }
+}
+
+.cockpit-provenance-badge.prov-live {
+  background: rgba(16, 185, 129, 0.14);
+  border: 1px solid rgba(16, 185, 129, 0.45);
+  color: var(--bb-bull);
+}
+
+.cockpit-provenance-badge.prov-stale {
+  background: rgba(239, 68, 68, 0.16);
+  border: 1px solid rgba(239, 68, 68, 0.55);
+  color: #fca5a5;
+  font-weight: 700;
+}
