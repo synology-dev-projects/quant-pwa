@@ -625,16 +625,7 @@ function buildAuditDomTree() {
   dashboard.className = 'cockpit-dashboard';
   cockpitContainer.appendChild(dashboard);
 
-  // Panel 1: Synergized Synthesis (Hero Card)
-  const panelHero = new MockElement('div', 'cockpitPanelHero');
-  panelHero.className = 'cockpit-panel cockpit-panel-hero';
-  dashboard.appendChild(panelHero);
-
-  const synthBox = new MockElement('div');
-  synthBox.className = 'synthesis-content-box';
-  panelHero.appendChild(synthBox);
-
-  // Panel 2: Interactive Exposure Chart
+  // Interactive Exposure Chart
   const panelChart = new MockElement('div', 'cockpitPanelChart');
   panelChart.className = 'cockpit-panel cockpit-panel-chart';
   dashboard.appendChild(panelChart);
@@ -1198,16 +1189,8 @@ for (const vp of viewports) {
   const searchStickyStyle = cockpitTab.querySelector('.cockpit-search-sticky').computeStyle(vp.width);
   assertTest(searchStickyStyle.boxSizing === 'border-box', `[${vp.width}px] .cockpit-search-sticky has box-sizing: border-box`);
 
-  // 3. Panel 1: Synergized Synthesis
-  const p1El = cockpitTab.querySelector('#cockpitPanelHero');
-  const p1Style = p1El.computeStyle(vp.width);
-  assertTest(p1Style.boxSizing === 'border-box', `[${vp.width}px] Cockpit Panel 1 has box-sizing: border-box`);
-
-  const synthBoxStyle = p1El.querySelector('.synthesis-content-box').computeStyle(vp.width);
-  assertTest(synthBoxStyle.boxSizing === 'border-box' && synthBoxStyle.paddingTop === '12px', `[${vp.width}px] Panel 1 synthesis box rendered with clean flush structure`);
-  assertTest(p1El.querySelector('.cockpit-metric-pills') === null, `[${vp.width}px] Panel 1 metric pills completely removed`);
-
-  // 4. Panel 2: Interactive Exposure Chart
+  // 3. Interactive Exposure Chart (AI synthesis panel removed)
+  assertTest(cockpitTab.querySelector('#cockpitPanelHero') === null, `[${vp.width}px] Cockpit AI synthesis panel removed`);
   const p2El = cockpitTab.querySelector('#cockpitPanelChart');
   const p2Style = p2El.computeStyle(vp.width);
   assertTest(p2Style.boxSizing === 'border-box', `[${vp.width}px] Cockpit Panel 2 has box-sizing: border-box`);

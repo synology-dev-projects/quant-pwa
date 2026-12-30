@@ -63,29 +63,10 @@ export class CockpitView {
           </div>
         </div>
 
-        <!-- 3-Panel Responsive Layout Stack -->
+        <!-- 2-Panel Responsive Layout Stack -->
         <div class="cockpit-dashboard" id="cockpitDashboard">
           
-          <!-- Panel 1: Synergized Synthesis (Hero Card) -->
-          <section class="cockpit-panel panel-hero" id="cockpitPanelHero">
-            <div class="panel-header">
-              <div class="panel-title-group">
-                <span class="panel-badge-icon">⚡</span>
-                <h2 class="panel-title">Synergized Synthesis</h2>
-                <span class="ticker-badge" id="heroTickerBadge">--</span>
-              </div>
-              <span class="panel-live-tag" id="panelLiveTag"><span class="status-dot dot-live"></span><span class="tag-text">READY</span></span>
-            </div>
-
-            <!-- Live SSE streaming content area -->
-            <div class="synthesis-content-box" id="synthesisContentBox">
-              <div class="markdown-body" id="synthesisMarkdown">
-                <p class="cockpit-placeholder">Search for a ticker above or click a quick suggestion to load live institutional cockpit analytics.</p>
-              </div>
-            </div>
-          </section>
-
-          <!-- Panel 2: Interactive Exposure Chart -->
+          <!-- Panel 1: Interactive Exposure Chart -->
           <section class="cockpit-panel panel-chart" id="cockpitPanelChart">
             <div class="panel-header chart-panel-header">
               <div class="panel-title-group">
@@ -515,26 +496,6 @@ export class CockpitView {
     if (!forceRefresh && cached && cached.gex && Array.isArray(cached.gex.strikes) && cached.gex.strikes.length > 0 && cached.gex.spot_price > 0) {
       this.cockpitData = cached;
       this.renderDataPanels(cached);
-      
-      const badge = this.container?.querySelector('#heroTickerBadge');
-      if (badge) badge.textContent = cleanTicker;
-
-      if (!cached.synthesis_markdown) {
-        const liveTag = this.container?.querySelector('#panelLiveTag');
-        if (liveTag) {
-          liveTag.innerHTML = `<span class="status-dot dot-live pulse"></span><span class="tag-text">STREAMING</span>`;
-        }
-
-        const synthBox = this.container?.querySelector('#synthesisMarkdown');
-        if (synthBox) {
-          synthBox.innerHTML = `
-            <div class="cockpit-loading-block">
-              <div class="typing-indicator"><span></span><span></span><span></span></div>
-              <span class="loading-label">Synthesizing quantitative confluence thesis for ${cleanTicker}...</span>
-            </div>
-          `;
-        }
-      }
     } else {
       if (forceRefresh) {
         this.dataCache.delete(cleanTicker);
@@ -543,38 +504,12 @@ export class CockpitView {
       this.setLoadingState(cleanTicker);
     }
 
-    // 2. Sequential Single-Payload Pipeline:
-    // First, retrieve the calculated GEX + Flow data (1 server calculation)
-    const data = await this.loadCockpitData(cleanTicker, forceRefresh);
-
-    // Second, stream the quantitative thesis passing the pre-computed payload (fallback if not bundled)
-    if (this.currentTicker === cleanTicker && (!data || !data.synthesis_markdown)) {
-      await this.streamSynthesis(cleanTicker, data);
-    }
+    // 2. Retrieve the calculated GEX + Flow data (1 server calculation)
+    await this.loadCockpitData(cleanTicker, forceRefresh);
   }
 
   setLoadingState(ticker) {
     if (!this.container) return;
-
-    // Header badge
-    const badge = this.container.querySelector('#heroTickerBadge');
-    if (badge) badge.textContent = ticker;
-
-    const liveTag = this.container.querySelector('#panelLiveTag');
-    if (liveTag) {
-      liveTag.innerHTML = `<span class="status-dot dot-live pulse"></span><span class="tag-text">STREAMING</span>`;
-    }
-
-    // Synthesis loading typing indicator
-    const synthBox = this.container.querySelector('#synthesisMarkdown');
-    if (synthBox) {
-      synthBox.innerHTML = `
-        <div class="cockpit-loading-block">
-          <div class="typing-indicator"><span></span><span></span><span></span></div>
-          <span class="loading-label">Synthesizing quantitative confluence thesis for ${ticker}...</span>
-        </div>
-      `;
-    }
 
     // Chart Slot Loading
     const chartSlot = this.container.querySelector('#cockpitChartSlot');
@@ -651,135 +586,14 @@ export class CockpitView {
     return data;
   }
 
-  async streamSynthesis(ticker, precomputedPayload = null) {
-    const gatewayBase = AppState.getGatewayUrl() || '';
-    const synthBox = this.container?.querySelector('#synthesisMarkdown');
-    let accumulatedText = '';
-    let streamFailed = false;
-    let failReason = '';
-    this.isStreaming = true;
-
-    try {
-      const res = await fetchWithAuth(`${gatewayBase}/api/cockpit/synthesis/stream?_t=${Date.now()}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        cache: 'no-store',
-        body: JSON.stringify({
-          ticker,
-          payload: precomputedPayload || this.cockpitData || null
-        }),
-        signal: this.activeAbortController?.signal
-      });
-
-      if (res.ok && res.body) {
-        const reader = res.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
-
-        while (true) {
-          const { value, done } = await reader.read();
-          if (done) break;
-
-          buffer += decoder.decode(value, { stream: true });
-          const blocks = buffer.split('\n\n');
-          buffer = blocks.pop();
-
-          for (const block of blocks) {
-            if (!block.trim()) continue;
-            let dataStr = '';
-            const lines = block.split('\n');
-            for (const line of lines) {
-              if (line.startsWith('data:')) {
-                dataStr += (dataStr ? '\n' : '') + line.slice(5).trim();
-              }
-            }
-            if (dataStr) {
-              if (dataStr.trim() === '[DONE]' || dataStr.includes('[DONE]')) {
-                break;
-              }
-              try {
-                const parsed = JSON.parse(dataStr);
-                if (parsed.type === 'error') {
-                  streamFailed = true;
-                  failReason = parsed.message || 'Synthesis stream error';
-                  break;
-                }
-                const tokenChunk = parsed.content || parsed.text || parsed.token || '';
-                if (tokenChunk && tokenChunk !== '[DONE]') {
-                  accumulatedText += tokenChunk;
-                  if (synthBox) synthBox.innerHTML = renderMarkdown(accumulatedText.replace(/\[DONE\]/g, ''));
-                }
-              } catch {
-                if (!dataStr.includes('[DONE]')) {
-                  accumulatedText += dataStr;
-                  if (synthBox) synthBox.innerHTML = renderMarkdown(accumulatedText.replace(/\[DONE\]/g, ''));
-                }
-              }
-            }
-          }
-        }
-      } else {
-        streamFailed = true;
-        failReason = `HTTP ${res.status || 'ERROR'}`;
-      }
-    } catch (err) {
-      if (err.name === 'AbortError') return;
-      if (err.message && err.message.includes('SessionExpired')) {
-        console.warn('Session expired during synthesis stream');
-        return;
-      }
-      streamFailed = true;
-      failReason = err.message || 'Network error';
-    } finally {
-      this.isStreaming = false;
-      const liveTag = this.container?.querySelector('#panelLiveTag');
-      if (streamFailed && !accumulatedText.trim()) {
-        this.renderSynthesisUnavailable(ticker, synthBox, failReason);
-        if (liveTag) {
-          liveTag.innerHTML = `<span class="status-dot dot-degraded"></span><span class="tag-text">DEGRADED</span>`;
-        }
-      } else if (liveTag) {
-        liveTag.innerHTML = `<span class="status-dot dot-live"></span><span class="tag-text">LIVE</span>`;
-      }
-    }
-  }
-
-  renderSynthesisUnavailable(ticker, synthBox, reason = '') {
-    if (!synthBox) return;
-    const safeReason = this.escapeHtml(reason || 'Synthesis stream unavailable');
-    synthBox.innerHTML = `
-      <div class="synthesis-degraded-state" role="alert">
-        <p class="degraded-title">Quantitative synthesis unavailable for ${this.escapeHtml(ticker)}</p>
-        <p class="degraded-reason">${safeReason}</p>
-        <button type="button" class="cockpit-retry-btn" id="cockpitSynthRetryBtn">Retry Synthesis</button>
-      </div>
-    `;
-    const retryBtn = synthBox.querySelector('#cockpitSynthRetryBtn');
-    if (retryBtn) {
-      retryBtn.addEventListener('click', () => {
-        this.searchTicker(ticker, true);
-      });
-    }
-  }
-
   renderDataPanels(data) {
     if (!this.container || !data) return;
 
-    // Instant Deterministic Synthesis: Render immediately if provided in main payload (< 20ms Time-to-First-Paint)
-    if (data.synthesis_markdown) {
-      const synthBox = this.container.querySelector('#synthesisMarkdown');
-      if (synthBox) synthBox.innerHTML = renderMarkdown(data.synthesis_markdown);
-      const liveTag = this.container.querySelector('#panelLiveTag');
-      if (liveTag) {
-        liveTag.innerHTML = `<span class="status-dot dot-live"></span><span class="tag-text">LIVE</span>`;
-      }
-    }
-
-    // 1. Key Levels Strip, Momentum KPIs & QuantChart in Panel 2
+    // 1. Key Levels Strip, Momentum KPIs & QuantChart
     this.renderExposureChart(data);
     this.renderMomentumKpis(data);
 
-    // 2. 30-Day Options Flow Table in Panel 3
+    // 2. 30-Day Options Flow Table
     const flowObj = data.flow || {};
     this.allFlowPrints = flowObj.records || data.flow_prints || [];
     this.renderFlowTable();
