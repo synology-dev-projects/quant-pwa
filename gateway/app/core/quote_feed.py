@@ -125,9 +125,15 @@ def clear_quote_cache() -> None:
     _QUOTE_CACHE.clear()
 
 
+_YAHOO_SYMBOL_MAP: Dict[str, str] = {
+    "SPX": "^GSPC",
+}
+
+
 async def fetch_single_quote(client: httpx.AsyncClient, ticker: str) -> Optional[Dict[str, Any]]:
     clean_sym = ticker.strip().upper().replace("$", "")
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{clean_sym}?range=1d&interval=1m&includePrePost=true"
+    yahoo_sym = _YAHOO_SYMBOL_MAP.get(clean_sym, clean_sym)
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{yahoo_sym}?range=1d&interval=1m&includePrePost=true"
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
         "Accept": "application/json"

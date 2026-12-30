@@ -17,8 +17,8 @@ assert.ok(appSrc.includes("id: 'overview'"), 'app.js must register overview as a
 assert.ok(!appSrc.includes("id: 'levels'"), 'app.js must not register standalone levels tab');
 assert.ok(!appSrc.includes("id: 'macro'"), 'app.js must not register standalone macro tab');
 assert.ok(
-  appSrc.includes("['overview', 'flow', 'cockpit', 'radar', 'watchlists']"),
-  'app.js validTabs must match the 5-tab layout'
+  appSrc.includes("['overview', 'flow', 'cockpit', 'radar', 'watchlists', 'sectors']"),
+  'app.js validTabs must match the 6-tab layout'
 );
 
 // 2. Verify OverviewView integrates LevelsView, MacroView, defaults, and localStorage persistence
