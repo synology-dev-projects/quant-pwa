@@ -16,7 +16,7 @@
 /* Duration Toggle Chips */ .flow-duration-toggle { display: flex; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--bb-border-strong); border-radius: var(--bb-radius); padding: 2px; gap: 2px; }
 .flow-duration-btn { background: transparent; border: none; color: var(--bb-text-dim); font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.75rem; border-radius: var(--bb-radius); cursor: pointer; transition: all 0.15s ease; text-transform: uppercase; letter-spacing: 0.04em; }
 .flow-duration-btn:hover { color: #fff; background: var(--bb-border); }
-.flow-duration-btn.active { background: rgba(0, 176, 255, 0.2); color: #00b0ff; border: 1px solid rgba(0, 176, 255, 0.4); box-shadow: 0 0 8px rgba(0, 176, 255, 0.2); }
+.flow-duration-btn.active { background: var(--bb-amber-dim); color: var(--bb-amber-bright); border: 1px solid var(--bb-amber-border); }
 .flow-refresh-btn { background: var(--bb-border); border: 1px solid var(--bb-border-strong); color: #c9d1d9; font-size: 1.1rem; width: 32px; height: 32px; border-radius: var(--bb-radius); cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.2s ease; }
 .flow-refresh-btn:hover { background: var(--bb-border-strong); color: #fff; border-color: rgba(255, 255, 255, 0.3); transform: rotate(45deg); }
 /* Flow Hero Panel: Synergized Flow Synthesis */ .flow-panel-hero { background: var(--bg-card, #121826); border: 1px solid var(--border-subtle, #1a2234); border-radius: var(--bb-radius); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
@@ -68,7 +68,7 @@
 /* ============================================================================== Thematic Semantic Flow Clusters UI (10-K Vector Rotations) ============================================================================== */ /* Mode Switcher Toggle */ .flow-mode-toggle { display: flex; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--bb-border-strong); border-radius: var(--bb-radius); padding: 2px; gap: 2px; }
 .flow-mode-btn { background: transparent; border: none; color: var(--bb-text-dim); font-size: 0.75rem; font-weight: 600; padding: 0.35rem 0.85rem; border-radius: var(--bb-radius); cursor: pointer; transition: all 0.15s ease; text-transform: uppercase; letter-spacing: 0.04em; }
 .flow-mode-btn:hover { color: #fff; background: var(--bb-border); }
-.flow-mode-btn.active { background: rgba(168, 85, 247, 0.2); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.4); box-shadow: 0 0 8px rgba(168, 85, 247, 0.2); }
+.flow-mode-btn.active { background: var(--bb-amber-dim); color: var(--bb-amber-bright); border: 1px solid var(--bb-amber-border); }
 /* Clusters Container & Controls */ .flow-clusters-container { display: flex; flex-direction: column; gap: 1rem; margin-top: 0.5rem; }
 .clusters-controls-bar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem 1rem; background: rgba(16, 20, 26, 0.7); border: 1px solid var(--bb-border); border-radius: var(--bb-radius); }
 .clusters-title-group { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }

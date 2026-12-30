@@ -427,7 +427,7 @@
 }
 
 .radar-filter-pill.active {
-  background: var(--bb-info);
+  background: var(--bb-amber);
   color: var(--bb-bg-void);
 }
 
