@@ -60,20 +60,6 @@ jobs:
           "$NODE_BIN" frontend/tests/run_all.js
           echo "✅ Stage 1 Pre-Flight Validation Gate Passed Successfully!"
 
-      - name: "Stage 1.5: Upstream Fleet Synchronization Gate"
-        if: github.ref_name == 'master'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          echo "🔒 Verifying upstream common-lib is not actively deploying on master..."
-          UPSTREAM_STATUS=$(gh run list --repo synology-dev-projects/common-lib --branch master --limit 1 --json status --jq '.[0].status' 2>/dev/null || echo "completed")
-          if [ "$UPSTREAM_STATUS" == "in_progress" ] || [ "$UPSTREAM_STATUS" == "queued" ]; then
-            echo "⏳ Upstream common-lib is currently deploying. Pausing until completed..."
-            RUN_ID=$(gh run list --repo synology-dev-projects/common-lib --branch master --limit 1 --json databaseId --jq '.[0].databaseId' 2>/dev/null)
-            [ -n "$RUN_ID" ] && gh run watch "$RUN_ID" --repo synology-dev-projects/common-lib || sleep 30
-          fi
-          echo "✅ Upstream common-lib synchronized."
-
       # ========================================================================
       # STAGE 2: Prepare Synology Deployment Directory & Secrets
       # ========================================================================
