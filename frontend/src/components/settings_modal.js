@@ -1,7 +1,7 @@
 import { AppState } from '../state.js';
 
-export const CLIENT_VERSION = 'v1.3.8';
-export const CLIENT_BUILD = '2026-12-28-01';
+export const CLIENT_VERSION = 'v1.3.9';
+export const CLIENT_BUILD = '2026-12-31-01';
 
 export class SettingsModal {
   constructor({ onSettingsChanged, onLockApp } = {}) {
