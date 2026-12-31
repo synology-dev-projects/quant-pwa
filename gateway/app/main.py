@@ -307,7 +307,8 @@ def health_check():
         "version": settings.APP_VERSION,
         "build": settings.APP_BUILD,
         "environment": settings.ENVIRONMENT,
-        "market": market_meta
+        "market": market_meta,
+        "ibkr": ibkr_cache_warmer.get_ibkr_health_snapshot()
     }
 
 

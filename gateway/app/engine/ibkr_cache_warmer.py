@@ -22,11 +22,17 @@ WARM_WINDOW_END = dtime(15, 58)
 WATCHDOG_FAILURE_THRESHOLD = 5  # 5 consecutive 60s failures -> alert
 
 
+IBKR_WIRE_PROBE = b"API\x00\x00\x00\x00\x09v100..176"
+
+
 def _probe_ibkr_port(host: str, port: int, timeout: float = 2.0) -> bool:
-    """Returns True if IBKR Gateway TCP socket accepts connections."""
+    """Returns True if IBKR Gateway accepts connections and replies to the v100 wire handshake."""
     try:
-        with socket.create_connection((host, int(port)), timeout=timeout):
-            return True
+        with socket.create_connection((host, int(port)), timeout=timeout) as sock:
+            sock.settimeout(min(timeout, 1.5))
+            sock.sendall(IBKR_WIRE_PROBE)
+            data = sock.recv(64)
+            return bool(data)
     except OSError:
         return False
 
@@ -39,7 +45,7 @@ def _send_watchdog_ntfy(title: str, message: str, priority: int = 4, tags: str =
         from common_lib.connectors.nfty import send_ntfy_notification
         cfg = load_config()
         endpoint = resolve_ntfy_endpoint(cfg)
-        topic = os.getenv("NTFY_TOPIC") or getattr(getattr(cfg, "alerts", None), "ntfy_topic", None) or "quant-system-alerts"
+        topic = os.getenv("NTFY_TOPIC") or getattr(getattr(cfg, "alerts", None), "ntfy_topic", None) or "quant_alerts"
         if not endpoint:
             logger.debug("[IBKRWatchdog] ntfy endpoint not configured; skipping push alert.")
             return False
@@ -79,6 +85,22 @@ class IBKRCacheWarmer:
         self._last_warm_date: Optional[date] = None
         self._consecutive_ibkr_failures: int = 0
         self._ibkr_alert_sent: bool = False
+        self._last_ibkr_ok: Optional[bool] = None
+        self._last_ibkr_check_at: Optional[str] = None
+
+    def get_ibkr_health_snapshot(self) -> dict:
+        """Returns the last cached IBKR Gateway watchdog probe state without blocking."""
+        if self._last_ibkr_ok is True:
+            status = "ok"
+        elif self._last_ibkr_ok is False:
+            status = "offline"
+        else:
+            status = "unknown"
+        return {
+            "status": status,
+            "consecutive_failures": self._consecutive_ibkr_failures,
+            "last_checked_at": self._last_ibkr_check_at,
+        }
 
     def check_ibkr_health(self, host: Optional[str] = None, port: Optional[int] = None) -> bool:
         """Probes IBKR Gateway TCP port; sends deduplicated ntfy alert on outage/recovery."""
@@ -91,6 +113,8 @@ class IBKRCacheWarmer:
             gw_port = int(port or os.getenv("IBKR_GATEWAY_PORT", "4001"))
 
         is_up = _probe_ibkr_port(gw_host, gw_port)
+        self._last_ibkr_ok = is_up
+        self._last_ibkr_check_at = datetime.now(NY_TZ).isoformat()
         if is_up:
             if self._ibkr_alert_sent:
                 logger.info(f"[IBKRWatchdog] IBKR Gateway recovered at {gw_host}:{gw_port}")

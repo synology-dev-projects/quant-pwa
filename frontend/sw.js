@@ -1,4 +1,4 @@
-const CACHE_NAME = 'quant-ai-v1.3.9';
+const CACHE_NAME = 'quant-ai-v1.4.0';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
