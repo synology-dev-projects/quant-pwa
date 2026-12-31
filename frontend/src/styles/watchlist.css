@@ -1,7 +1,4 @@
-/* ==============================================================================
-   Quant PWA: Institutional Watchlists Tab Styling
-   Theme: Sleek Quant AI Dark Glass Aesthetic (Cockpit & Flow Aligned)
-   ============================================================================== */
+/* Watchlists Tab — Bloomberg Terminal UI (tokens: 00-bloomberg-tokens.css) */
 
 .watchlist-view-container {
   display: flex;
@@ -11,7 +8,7 @@
   height: 100%;
   overflow-y: auto;
   box-sizing: border-box;
-  background: #0d1117;
+  background: var(--bb-bg-void);
 }
 
 /* ==============================================================================
@@ -24,9 +21,9 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.45rem 0.75rem;
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-radius: 6px;
+  background: var(--bb-bg-panel);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   box-sizing: border-box;
 }
 
@@ -42,19 +39,19 @@
   font-size: 0.95rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: #f0f6fc;
+  color: var(--bb-text-primary);
 }
 
 .watchlist-count-badge {
   display: inline-flex;
   align-items: center;
   padding: 0.15rem 0.45rem;
-  background: rgba(56, 139, 253, 0.12);
-  border: 1px solid rgba(56, 139, 253, 0.35);
-  border-radius: 4px;
+  background: var(--bb-amber-dim);
+  border: 1px solid var(--bb-amber-border);
+  border-radius: var(--bb-radius);
   font-size: 0.7rem;
   font-weight: 700;
-  color: #58a6ff;
+  color: var(--bb-amber-bright);
   font-family: var(--font-mono, monospace);
 }
 
@@ -63,26 +60,26 @@
   align-items: center;
   gap: 0.35rem;
   padding: 0.15rem 0.5rem;
-  background: rgba(0, 230, 118, 0.1);
-  border: 1px solid rgba(0, 230, 118, 0.3);
-  border-radius: 4px;
+  background: var(--bb-bull-dim);
+  border: 1px solid var(--bb-bull-border);
+  border-radius: var(--bb-radius);
   font-size: 0.7rem;
   font-weight: 700;
-  color: #00e676;
+  color: var(--bb-bull-bright);
   font-family: var(--font-mono, monospace);
 }
 
 .watchlist-live-tag.paused {
   background: rgba(110, 128, 152, 0.1);
   border-color: rgba(110, 128, 152, 0.25);
-  color: #8b949e;
+  color: var(--bb-text-dim);
 }
 
 .watchlist-live-tag .dot-live {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #00e676;
+  background: var(--bb-bull-bright);
   box-shadow: 0 0 6px rgba(0, 230, 118, 0.7);
   animation: pulseDot 2s infinite ease-in-out;
 }
@@ -105,8 +102,8 @@
   padding: 0.25rem 0.65rem;
   background: rgba(245, 158, 11, 0.12);
   border: 1px solid rgba(245, 158, 11, 0.35);
-  border-radius: 4px;
-  color: #fbbf24;
+  border-radius: var(--bb-radius);
+  color: var(--bb-amber-bright);
   font-size: 0.72rem;
   font-weight: 700;
   font-family: var(--font-mono, monospace);
@@ -118,7 +115,7 @@
 
 .watchlist-btn-sync-snapshot:hover:not(:disabled) {
   background: rgba(245, 158, 11, 0.22);
-  border-color: #f59e0b;
+  border-color: var(--bb-amber);
   color: #fff;
 }
 
@@ -140,11 +137,11 @@
   position: fixed;
   bottom: 2rem;
   right: 2rem;
-  background: #1e293b;
+  background: var(--bb-border);
   border: 1px solid rgba(56, 189, 248, 0.4);
-  color: #f8fafc;
+  color: var(--bb-text-primary);
   padding: 0.75rem 1.25rem;
-  border-radius: 8px;
+  border-radius: var(--bb-radius);
   font-size: 0.82rem;
   font-family: var(--font-mono, monospace);
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
@@ -167,9 +164,9 @@
   justify-content: space-between;
   gap: 0.4rem;
   padding: 0.25rem 0.4rem;
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-radius: 6px;
+  background: var(--bb-bg-panel);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   box-sizing: border-box;
 }
 
@@ -195,10 +192,10 @@
   gap: 0.35rem;
   min-height: 36px;
   padding: 0 0.55rem;
-  background: #21262d;
-  border: 1px solid #30363d;
-  border-radius: 6px;
-  color: #8b949e;
+  background: var(--bb-bg-control);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
+  color: var(--bb-text-dim);
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -212,15 +209,15 @@
 
 .watchlist-pill:hover {
   background: #283141;
-  border-color: #58a6ff;
-  color: #f0f6fc;
+  border-color: var(--bb-amber-bright);
+  color: var(--bb-text-primary);
 }
 
 .watchlist-pill.active {
-  background: rgba(56, 139, 253, 0.15);
+  background: var(--bb-amber-dim);
   border-color: #388bfd;
-  color: #58a6ff;
-  box-shadow: 0 0 8px rgba(56, 139, 253, 0.2);
+  color: var(--bb-amber-bright);
+  box-shadow: 0 0 8px var(--bb-amber-border);
 }
 
 .watchlist-pill-name {
@@ -235,8 +232,8 @@
   min-width: 17px;
   height: 17px;
   padding: 0 0.25rem;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.08);
+  border-radius: var(--bb-radius);
+  background: var(--bb-border);
   color: inherit;
   font-size: 0.65rem;
   font-weight: 700;
@@ -244,8 +241,8 @@
 }
 
 .watchlist-pill.active .watchlist-pill-count {
-  background: rgba(56, 139, 253, 0.25);
-  color: #58a6ff;
+  background: var(--bb-amber-border);
+  color: var(--bb-amber-bright);
 }
 
 /* Inline Tab Delete Button (×) */
@@ -290,7 +287,7 @@
   min-height: 44px;
   min-width: 44px;
   padding: 0 0.65rem;
-  border-radius: 6px;
+  border-radius: var(--bb-radius);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
@@ -301,15 +298,15 @@
 }
 
 .watchlist-btn-primary {
-  background: rgba(56, 139, 253, 0.12);
-  border: 1px solid rgba(56, 139, 253, 0.4);
-  color: #58a6ff;
+  background: var(--bb-amber-dim);
+  border: 1px solid var(--bb-amber-border);
+  color: var(--bb-amber-bright);
 }
 
 .watchlist-btn-primary:hover {
-  background: rgba(56, 139, 253, 0.25);
+  background: var(--bb-amber-border);
   color: #fff;
-  border-color: #58a6ff;
+  border-color: var(--bb-amber-bright);
 }
 
 .watchlist-btn-danger {
@@ -334,9 +331,9 @@
    3. Streamlined Command Bar: Ticker Entry & Autocomplete
    ============================================================================== */
 .watchlist-add-box {
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-radius: 6px;
+  background: var(--bb-bg-panel);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   padding: 0.35rem 0.5rem;
   display: flex;
   flex-direction: column;
@@ -357,16 +354,16 @@
   flex: 1;
   display: flex;
   align-items: center;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 6px;
+  background: var(--bb-bg-void);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   box-sizing: border-box;
   transition: border-color 0.15s;
 }
 
 .watchlist-input-wrapper:focus-within {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 1px #58a6ff;
+  border-color: var(--bb-amber-bright);
+  box-shadow: 0 0 0 1px var(--bb-amber-bright);
 }
 
 .watchlist-input {
@@ -375,7 +372,7 @@
   background: transparent;
   border: none;
   outline: none;
-  color: #f0f6fc;
+  color: var(--bb-text-primary);
   font-family: var(--font-mono, monospace);
   font-size: 0.85rem;
   font-weight: 600;
@@ -398,10 +395,10 @@
   min-height: 44px;
   min-width: 44px;
   padding: 0 0.95rem;
-  background: rgba(0, 230, 118, 0.12);
-  border: 1px solid rgba(0, 230, 118, 0.35);
-  border-radius: 6px;
-  color: #00e676;
+  background: var(--bb-bull-dim);
+  border: 1px solid var(--bb-bull-border);
+  border-radius: var(--bb-radius);
+  color: var(--bb-bull-bright);
   font-family: var(--font-mono, monospace);
   font-size: 0.78rem;
   font-weight: 700;
@@ -414,9 +411,9 @@
 }
 
 .watchlist-btn-add:hover {
-  background: rgba(0, 230, 118, 0.25);
+  background: var(--bb-bull-border);
   color: #fff;
-  border-color: #00e676;
+  border-color: var(--bb-bull-bright);
 }
 
 /* Autocomplete Menu */
@@ -427,9 +424,9 @@
   right: 0;
   max-height: 260px;
   overflow-y: auto;
-  background: #161b22;
+  background: var(--bb-bg-panel);
   border: 1px solid #388bfd;
-  border-radius: 6px;
+  border-radius: var(--bb-radius);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
   z-index: 100;
   box-sizing: border-box;
@@ -442,7 +439,7 @@
   min-height: 44px;
   padding: 0 0.85rem;
   cursor: pointer;
-  border-bottom: 1px solid #21262d;
+  border-bottom: 1px solid var(--bb-bg-control);
   font-family: var(--font-mono, monospace);
   transition: background 0.1s;
 }
@@ -452,19 +449,19 @@
 }
 
 .watchlist-autocomplete-item:hover {
-  background: rgba(56, 139, 253, 0.12);
+  background: var(--bb-amber-dim);
 }
 
 .auto-ticker {
   font-size: 0.88rem;
   font-weight: 700;
-  color: #58a6ff;
+  color: var(--bb-amber-bright);
   letter-spacing: 0.04em;
 }
 
 .auto-indices {
   font-size: 0.7rem;
-  color: #8b949e;
+  color: var(--bb-text-dim);
   font-weight: 600;
 }
 
@@ -473,7 +470,7 @@
   display: none;
   font-size: 0.76rem;
   padding: 0.35rem 0.65rem;
-  border-radius: 4px;
+  border-radius: var(--bb-radius);
   font-family: var(--font-mono, monospace);
   box-sizing: border-box;
 }
@@ -489,9 +486,9 @@
 }
 
 .watchlist-validation-msg.success {
-  background: rgba(0, 230, 118, 0.12);
-  border: 1px solid rgba(0, 230, 118, 0.35);
-  color: #00e676;
+  background: var(--bb-bull-dim);
+  border: 1px solid var(--bb-bull-border);
+  color: var(--bb-bull-bright);
 }
 
 /* ==============================================================================
@@ -503,9 +500,9 @@
   overflow-y: auto;
   max-height: calc(100vh - 220px);
   -webkit-overflow-scrolling: touch;
-  background: rgba(18, 24, 38, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
+  background: var(--bb-bg-panel);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   box-sizing: border-box;
 }
 
@@ -521,7 +518,7 @@
   position: sticky;
   top: 0;
   background: #0d1322;
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   font-family: var(--font-mono, monospace);
   font-size: 0.7rem;
   font-weight: 700;
@@ -541,12 +538,12 @@
 }
 
 .watchlist-table thead th.sortable:hover {
-  color: #38bdf8;
+  color: var(--bb-info);
   background-color: rgba(56, 189, 248, 0.06);
 }
 
 .watchlist-table thead th.sortable.active {
-  color: #38bdf8;
+  color: var(--bb-info);
 }
 
 .watchlist-table thead th .th-content {
@@ -568,7 +565,7 @@
 }
 
 .watchlist-table thead th.sortable.active .sort-glyph {
-  color: #38bdf8;
+  color: var(--bb-info);
   opacity: 1;
 }
 
@@ -584,7 +581,7 @@
 
 .watchlist-table tbody td {
   padding: 0.55rem 0.75rem;
-  color: #e2e8f0;
+  color: var(--bb-text-body);
   white-space: nowrap;
   vertical-align: middle;
   box-sizing: border-box;
@@ -617,8 +614,8 @@
   padding: 0.2rem 0.45rem;
   background: rgba(56, 189, 248, 0.1);
   border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 4px;
-  color: #38bdf8;
+  border-radius: var(--bb-radius);
+  color: var(--bb-info);
   font-weight: 700;
   font-size: 0.78rem;
   letter-spacing: 0.04em;
@@ -629,8 +626,8 @@
 
 .watchlist-table tbody tr:hover .radar-ticker-btn,
 .watchlist-ticker-btn:hover {
-  background: #38bdf8;
-  color: #0f172a;
+  background: var(--bb-info);
+  color: var(--bb-bg-elevated);
 }
 
 .watchlist-table .watchlist-card-price {
@@ -656,7 +653,7 @@
   font-family: var(--font-mono, monospace);
   font-size: 0.66rem;
   line-height: 1.1;
-  color: #cbd5e1;
+  color: var(--bb-text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -680,13 +677,13 @@
 .wl-ext-tag.pre {
   background: rgba(251, 191, 36, 0.14);
   border: 1px solid rgba(251, 191, 36, 0.4);
-  color: #fbbf24;
+  color: var(--bb-amber-bright);
 }
 
 .wl-ext-tag.post {
   background: rgba(56, 189, 248, 0.14);
   border: 1px solid rgba(56, 189, 248, 0.4);
-  color: #38bdf8;
+  color: var(--bb-info);
 }
 
 .watchlist-table .watchlist-ext-change {
@@ -704,18 +701,18 @@
 }
 
 .watchlist-table .watchlist-ext-change.negative {
-  color: #f87171;
+  color: var(--bb-bear-bright);
 }
 
 .watchlist-table .watchlist-ext-change.neutral {
-  color: #94a3b8;
+  color: var(--bb-text-dim);
 }
 
 .watchlist-table .watchlist-spot-price {
   font-family: var(--font-mono, monospace);
   font-size: 0.85rem;
   font-weight: 600;
-  color: #e2e8f0;
+  color: var(--bb-text-body);
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
 }
@@ -726,7 +723,7 @@
   justify-content: flex-end;
   min-width: 58px;
   padding: 0.15rem 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--bb-radius);
   font-family: var(--font-mono, monospace);
   font-size: 0.75rem;
   font-weight: 700;
@@ -744,13 +741,13 @@
 .watchlist-table .watchlist-change-badge.negative {
   background: rgba(248, 113, 113, 0.12);
   border: 1px solid rgba(248, 113, 113, 0.25);
-  color: #f87171;
+  color: var(--bb-bear-bright);
 }
 
 .watchlist-table .watchlist-change-badge.neutral {
   background: rgba(148, 163, 184, 0.1);
   border: 1px solid rgba(148, 163, 184, 0.2);
-  color: #94a3b8;
+  color: var(--bb-text-dim);
 }
 
 /* Remove button matching WCAG >= 44px */
@@ -763,8 +760,8 @@
   padding: 0;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 4px;
-  color: #64748b;
+  border-radius: var(--bb-radius);
+  color: var(--bb-text-muted);
   font-size: 1.25rem;
   cursor: pointer;
   outline: none;
@@ -775,7 +772,7 @@
 .watchlist-remove-btn:hover {
   background: rgba(248, 113, 113, 0.15);
   border-color: rgba(248, 113, 113, 0.3);
-  color: #f87171;
+  color: var(--bb-bear-bright);
 }
 
 /* Card Bottom: Index Badges Cleanly Displayed on Row 2 */
@@ -797,9 +794,9 @@
   letter-spacing: 0.04em;
   text-transform: uppercase;
   font-family: var(--font-mono, monospace);
-  background: rgba(56, 139, 253, 0.12);
-  border: 1px solid rgba(56, 139, 253, 0.3);
-  color: #58a6ff;
+  background: var(--bb-amber-dim);
+  border: 1px solid var(--bb-amber-border);
+  color: var(--bb-amber-bright);
 }
 
 .watchlist-index-badge.sp500 {
@@ -809,9 +806,9 @@
 }
 
 .watchlist-index-badge.ndx {
-  background: rgba(0, 230, 118, 0.12);
-  border-color: rgba(0, 230, 118, 0.3);
-  color: #00e676;
+  background: var(--bb-bull-dim);
+  border-color: var(--bb-bull-border);
+  color: var(--bb-bull-bright);
 }
 
 .watchlist-index-badge.dow {
@@ -894,11 +891,11 @@
   align-items: center;
   justify-content: center;
   padding: 2.5rem 1rem;
-  background: #0d1117;
-  border: 1px dashed #21262d;
-  border-radius: 6px;
+  background: var(--bb-bg-void);
+  border: 1px dashed var(--bb-bg-control);
+  border-radius: var(--bb-radius);
   text-align: center;
-  color: #8b949e;
+  color: var(--bb-text-dim);
   gap: 0.5rem;
   box-sizing: border-box;
 }
@@ -943,7 +940,6 @@
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.8);
-  backdrop-filter: blur(6px);
   z-index: 1000;
   align-items: center;
   justify-content: center;
@@ -956,9 +952,9 @@
 }
 
 .watchlist-modal-card {
-  background: #161b22;
-  border: 1px solid #30363d;
-  border-radius: 8px;
+  background: var(--bb-bg-panel);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   width: 100%;
   max-width: 400px;
   padding: 1.25rem;
@@ -980,7 +976,7 @@
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.04em;
-  color: #f0f6fc;
+  color: var(--bb-text-primary);
 }
 
 .watchlist-modal-close {
@@ -988,13 +984,13 @@
   min-width: 44px;
   background: transparent;
   border: none;
-  color: #8b949e;
+  color: var(--bb-text-dim);
   font-size: 1.4rem;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--bb-radius);
   box-sizing: border-box;
 }
 
@@ -1011,17 +1007,17 @@
 .watchlist-modal-label {
   font-size: 0.78rem;
   font-weight: 600;
-  color: #8b949e;
+  color: var(--bb-text-dim);
   letter-spacing: 0.03em;
 }
 
 .watchlist-modal-input {
   min-height: 44px;
   padding: 0 0.85rem;
-  background: #0d1117;
-  border: 1px solid #30363d;
-  border-radius: 4px;
-  color: #f0f6fc;
+  background: var(--bb-bg-void);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
+  color: var(--bb-text-primary);
   font-family: var(--font-mono, monospace);
   font-size: 0.9rem;
   outline: none;
@@ -1029,8 +1025,8 @@
 }
 
 .watchlist-modal-input:focus {
-  border-color: #58a6ff;
-  box-shadow: 0 0 0 1px #58a6ff;
+  border-color: var(--bb-amber-bright);
+  box-shadow: 0 0 0 1px var(--bb-amber-bright);
 }
 
 .watchlist-modal-actions {
@@ -1045,9 +1041,9 @@
   min-width: 70px;
   padding: 0 0.85rem;
   background: transparent;
-  border: 1px solid #30363d;
-  border-radius: 4px;
-  color: #8b949e;
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
+  color: var(--bb-text-dim);
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -1055,18 +1051,18 @@
 }
 
 .watchlist-modal-btn-cancel:hover {
-  background: #21262d;
-  color: #f0f6fc;
+  background: var(--bb-bg-control);
+  color: var(--bb-text-primary);
 }
 
 .watchlist-modal-btn-create {
   min-height: 44px;
   min-width: 80px;
   padding: 0 1rem;
-  background: rgba(0, 230, 118, 0.15);
-  border: 1px solid #00e676;
-  border-radius: 4px;
-  color: #00e676;
+  background: var(--bb-bull-dim);
+  border: 1px solid var(--bb-bull-bright);
+  border-radius: var(--bb-radius);
+  color: var(--bb-bull-bright);
   font-family: var(--font-mono, monospace);
   font-size: 0.78rem;
   font-weight: 700;
@@ -1075,7 +1071,7 @@
 }
 
 .watchlist-modal-btn-create:hover {
-  background: rgba(0, 230, 118, 0.25);
+  background: var(--bb-bull-border);
   color: #fff;
 }
 
@@ -1091,15 +1087,14 @@
 }
 
 @keyframes tickFlashGreen {
-  0% { color: #00e676; text-shadow: 0 0 8px rgba(0, 230, 118, 0.6); }
-  100% { color: #f0f6fc; text-shadow: none; }
+  0% { color: var(--bb-bull-bright); text-shadow: 0 0 8px rgba(0, 230, 118, 0.6); }
+  100% { color: var(--bb-text-primary); text-shadow: none; }
 }
 
 @keyframes tickFlashRed {
   0% { color: #ff5252; text-shadow: 0 0 8px rgba(255, 82, 82, 0.6); }
-  100% { color: #f0f6fc; text-shadow: none; }
+  100% { color: var(--bb-text-primary); text-shadow: none; }
 }
-
 
 /* === Tier 2 Watchlist Quant Monitor Columns === */
 .wl-regime-pill {
@@ -1108,10 +1103,10 @@
   font-size: 10px;
   font-weight: 700;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--bb-radius);
 }
 .wl-regime-pill.pos {
-  color: #10b981;
+  color: var(--bb-bull);
   background: rgba(16, 185, 129, 0.12);
   border: 1px solid rgba(16, 185, 129, 0.35);
 }
@@ -1121,24 +1116,23 @@
   border: 1px solid rgba(244, 63, 94, 0.35);
 }
 .wl-regime-pill.neutral {
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   background: rgba(148, 163, 184, 0.08);
   border: 1px solid rgba(148, 163, 184, 0.2);
 }
 .wl-cp-val {
   font-family: var(--font-mono);
   font-size: 11.5px;
-  color: #cbd5e1;
+  color: var(--bb-text-secondary);
 }
 .wl-walls-cell {
   font-family: var(--font-mono);
   font-size: 11px;
   white-space: nowrap;
 }
-.wl-walls-cell .cw { font-style: normal; color: #10b981; }
+.wl-walls-cell .cw { font-style: normal; color: var(--bb-bull); }
 .wl-walls-cell .pw { font-style: normal; color: #f43f5e; }
-.wl-walls-na { color: #64748b; }
-
+.wl-walls-na { color: var(--bb-text-muted); }
 
 /* === Mobile Compact Density Pass (<= 640px) === */
 @media (max-width: 640px) {

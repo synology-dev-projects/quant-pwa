@@ -1,6 +1,4 @@
-/* ==============================================================================
-   Quant PWA: Confluence Radar Tab Styling (Unified Matrix Table)
-   ============================================================================== */
+/* Confluence Radar Tab — Bloomberg Terminal UI (tokens: 00-bloomberg-tokens.css) */
 
 .radar-view-container {
   display: flex;
@@ -20,10 +18,9 @@
   flex-wrap: wrap;
   gap: 0.75rem;
   padding: 0.75rem 1rem;
-  background: rgba(18, 24, 38, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
-  backdrop-filter: blur(12px);
+  background: var(--bb-bg-panel);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
 }
 
 .radar-title-group {
@@ -50,12 +47,12 @@
   align-items: center;
   gap: 0.4rem;
   padding: 0.2rem 0.5rem;
-  background: rgba(0, 230, 153, 0.1);
-  border: 1px solid rgba(0, 230, 153, 0.3);
-  border-radius: 4px;
+  background: var(--bb-bull-dim);
+  border: 1px solid var(--bb-bull-border);
+  border-radius: var(--bb-radius);
   font-size: 0.75rem;
   font-weight: 600;
-  color: #00e699;
+  color: var(--bb-bull-bright);
   white-space: nowrap;
 }
 
@@ -75,16 +72,16 @@
 .radar-control-label {
   font-size: 0.72rem;
   font-weight: 700;
-  color: #64748b;
+  color: var(--bb-text-muted);
   letter-spacing: 0.05em;
 }
 
 .radar-date-select {
-  background: #0f172a;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: #f8fafc;
+  background: var(--bb-bg-elevated);
+  border: 1px solid var(--bb-border-strong);
+  color: var(--bb-text-primary);
   padding: 0.35rem 0.65rem;
-  border-radius: 6px;
+  border-radius: var(--bb-radius);
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -94,19 +91,19 @@
 
 .radar-date-select:hover,
 .radar-date-select:focus {
-  border-color: #38bdf8;
+  border-color: var(--bb-info);
 }
 
 .radar-refresh-btn {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #cbd5e1;
+  background: var(--bb-border);
+  border: 1px solid var(--bb-border-strong);
+  color: var(--bb-text-secondary);
   width: 32px;
   height: 32px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 6px;
+  border-radius: var(--bb-radius);
   font-size: 1rem;
   cursor: pointer;
   transition: all 0.2s;
@@ -114,8 +111,8 @@
 
 .radar-refresh-btn:hover {
   background: rgba(255, 255, 255, 0.1);
-  color: #38bdf8;
-  border-color: #38bdf8;
+  color: var(--bb-info);
+  border-color: var(--bb-info);
 }
 
 /* Info Ribbon */
@@ -125,9 +122,9 @@
   flex-wrap: wrap;
   gap: 1rem;
   padding: 0.6rem 1rem;
-  background: rgba(15, 23, 42, 0.5);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 6px;
+  background: var(--bb-bg-panel);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   font-size: 0.75rem;
 }
 
@@ -138,32 +135,32 @@
 }
 
 .ribbon-label {
-  color: #64748b;
+  color: var(--bb-text-muted);
   font-weight: 600;
   letter-spacing: 0.04em;
 }
 
 .ribbon-val {
-  color: #f1f5f9;
+  color: var(--bb-text-primary);
   font-weight: 700;
 }
 
 .accent-gold {
-  color: #f59e0b;
+  color: var(--bb-amber);
 }
 
 .radar-ribbon-hint {
   margin-left: auto;
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   font-size: 0.72rem;
   font-style: italic;
 }
 
 /* Table Card */
 .radar-table-card {
-  background: rgba(18, 24, 38, 0.6);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 8px;
+  background: var(--bb-bg-panel);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -186,7 +183,7 @@
   position: sticky;
   top: 0;
   background: #0d1322;
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -204,7 +201,7 @@
 }
 
 .radar-table thead th.sortable:hover {
-  color: #38bdf8;
+  color: var(--bb-info);
   background-color: rgba(56, 189, 248, 0.06);
 }
 
@@ -220,7 +217,7 @@
 .radar-table thead th.sort-desc::after {
   content: " ▼";
   opacity: 1;
-  color: #38bdf8;
+  color: var(--bb-info);
   font-size: 0.65rem;
   display: inline-block;
   margin-left: 4px;
@@ -230,7 +227,7 @@
 .radar-table thead th.sort-asc::after {
   content: " ▲";
   opacity: 1;
-  color: #38bdf8;
+  color: var(--bb-info);
   font-size: 0.65rem;
   display: inline-block;
   margin-left: 4px;
@@ -277,7 +274,7 @@
 
 .radar-table tbody td {
   padding: 0.55rem 0.75rem;
-  color: #e2e8f0;
+  color: var(--bb-text-body);
   white-space: nowrap;
 }
 
@@ -288,8 +285,8 @@
   padding: 0.2rem 0.45rem;
   background: rgba(56, 189, 248, 0.1);
   border: 1px solid rgba(56, 189, 248, 0.25);
-  border-radius: 4px;
-  color: #38bdf8;
+  border-radius: var(--bb-radius);
+  color: var(--bb-info);
   font-weight: 700;
   font-size: 0.78rem;
   letter-spacing: 0.04em;
@@ -297,21 +294,21 @@
 }
 
 .radar-ticker-btn:hover {
-  background: #38bdf8;
-  color: #0f172a;
-  border-color: #38bdf8;
+  background: var(--bb-info);
+  color: var(--bb-bg-elevated);
+  border-color: var(--bb-info);
 }
 
 /* Pills & Badges */
 .radar-ratio-pill {
   display: inline-block;
   padding: 0.18rem 0.45rem;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 4px;
+  background: var(--bb-border);
+  border: 1px solid var(--bb-border);
+  border-radius: var(--bb-radius);
   font-size: 0.72rem;
   font-weight: 600;
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   min-width: 44px;
   text-align: center;
   transition: all 0.15s ease-in-out;
@@ -320,7 +317,7 @@
 .radar-ratio-pill.ratio-high,
 .radar-ratio-pill.ratio-green {
   background: rgba(16, 185, 129, 0.16);
-  color: #34d399;
+  color: var(--bb-bull-bright);
   border: 1px solid rgba(16, 185, 129, 0.4);
   font-weight: 700;
 }
@@ -328,7 +325,7 @@
 .radar-ratio-pill.ratio-low,
 .radar-ratio-pill.ratio-red {
   background: rgba(239, 68, 68, 0.16);
-  color: #f87171;
+  color: var(--bb-bear-bright);
   border: 1px solid rgba(239, 68, 68, 0.4);
   font-weight: 700;
 }
@@ -336,7 +333,7 @@
 .radar-ratio-pill.ratio-mid,
 .radar-ratio-pill.ratio-yellow {
   background: rgba(245, 158, 11, 0.16);
-  color: #fbbf24;
+  color: var(--bb-amber-bright);
   border: 1px solid rgba(245, 158, 11, 0.4);
   font-weight: 700;
 }
@@ -344,7 +341,7 @@
 .radar-regime-pill {
   display: inline-block;
   padding: 0.15rem 0.5rem;
-  border-radius: 4px;
+  border-radius: var(--bb-radius);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -353,36 +350,36 @@
 
 .regime-bull {
   background: rgba(16, 185, 129, 0.15);
-  color: #10b981;
+  color: var(--bb-bull);
   border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
 .regime-bear {
   background: rgba(239, 68, 68, 0.15);
-  color: #ef4444;
+  color: var(--bb-bear);
   border: 1px solid rgba(239, 68, 68, 0.3);
 }
 
 .regime-neutral {
   background: rgba(148, 163, 184, 0.15);
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   border: 1px solid rgba(148, 163, 184, 0.3);
 }
 
 .metric-gold {
-  color: #f59e0b;
+  color: var(--bb-amber);
 }
 
 .radar-loading-cell,
 .radar-empty-cell {
   text-align: center;
   padding: 3rem 1rem;
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   font-size: 0.85rem;
 }
 
 .radar-empty-cell.error {
-  color: #ef4444;
+  color: var(--bb-bear);
 }
 
 /* ==============================================================================
@@ -399,18 +396,18 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  background: rgba(15, 23, 42, 0.85);
+  background: var(--bb-bg-panel);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 6px;
+  border-radius: var(--bb-radius);
   padding: 0.25rem 0.35rem;
 }
 
 .radar-filter-pill {
   background: transparent;
   border: none;
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   padding: 0.35rem 0.75rem;
-  border-radius: 4px;
+  border-radius: var(--bb-radius);
   font-size: 0.75rem;
   font-weight: 700;
   font-family: var(--font-mono, monospace);
@@ -425,13 +422,13 @@
 }
 
 .radar-filter-pill:hover {
-  color: #f8fafc;
-  background: rgba(255, 255, 255, 0.06);
+  color: var(--bb-text-primary);
+  background: var(--bb-border);
 }
 
 .radar-filter-pill.active {
-  background: #38bdf8;
-  color: #0b0f19;
+  background: var(--bb-amber);
+  color: var(--bb-bg-void);
 }
 
 .radar-pill-label {
@@ -444,12 +441,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.12);
-  color: #94a3b8;
+  background: var(--bb-border-strong);
+  color: var(--bb-text-dim);
   font-size: 0.68rem;
   font-weight: 800;
   padding: 1px 6px;
-  border-radius: 9999px;
+  border-radius: var(--bb-radius);
   min-width: 16px;
   line-height: 1.2;
   white-space: nowrap;
@@ -457,13 +454,13 @@
 }
 
 .radar-filter-pill:hover .radar-pill-badge {
-  color: #f8fafc;
+  color: var(--bb-text-primary);
   background: rgba(255, 255, 255, 0.18);
 }
 
 .radar-filter-pill.active .radar-pill-badge {
   background: rgba(11, 15, 25, 0.25);
-  color: #0b0f19;
+  color: var(--bb-bg-void);
   font-weight: 900;
 }
 
@@ -482,7 +479,7 @@
   border-radius: 3px;
   font-size: 0.65rem;
   font-weight: 800;
-  color: #fbbf24;
+  color: var(--bb-amber-bright);
   letter-spacing: 0.02em;
   white-space: nowrap;
 }
@@ -531,7 +528,6 @@
   }
 }
 
-
 /* === Tier 1 Radar Regime, Net 7D & Wall Range Gauge === */
 .radar-regime-pill {
   display: inline-block;
@@ -539,11 +535,11 @@
   font-size: 10.5px;
   font-weight: 700;
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--bb-radius);
   letter-spacing: 0.03em;
 }
 .radar-regime-pill.pos {
-  color: #10b981;
+  color: var(--bb-bull);
   background: rgba(16, 185, 129, 0.12);
   border: 1px solid rgba(16, 185, 129, 0.35);
 }
@@ -553,13 +549,13 @@
   border: 1px solid rgba(244, 63, 94, 0.35);
 }
 .radar-regime-pill.neutral {
-  color: #94a3b8;
+  color: var(--bb-text-dim);
   background: rgba(148, 163, 184, 0.1);
   border: 1px solid rgba(148, 163, 184, 0.25);
 }
-.radar-net-prem.net-bull { color: #10b981; }
+.radar-net-prem.net-bull { color: var(--bb-bull); }
 .radar-net-prem.net-bear { color: #f43f5e; }
-.radar-net-prem.net-flat { color: #94a3b8; }
+.radar-net-prem.net-flat { color: var(--bb-text-dim); }
 .radar-wall-gauge {
   display: flex;
   align-items: center;
@@ -571,8 +567,8 @@
   display: block;
   width: 100%;
   height: 6px;
-  border-radius: 999px;
-  background: #1e293b;
+  border-radius: var(--bb-radius);
+  background: var(--bb-border);
   border: 1px solid rgba(51, 65, 85, 0.5);
 }
 .radar-wall-gauge .gauge-fill {
@@ -580,8 +576,8 @@
   left: 0;
   top: 0;
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, #f43f5e, #38bdf8, #10b981);
+  border-radius: var(--bb-radius);
+  background: linear-gradient(90deg, #f43f5e, var(--bb-info), var(--bb-bull));
   opacity: 0.65;
 }
 .radar-wall-gauge .gauge-dot {
@@ -590,12 +586,11 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #f8fafc;
-  border: 1.5px solid #38bdf8;
+  background: var(--bb-text-primary);
+  border: 1.5px solid var(--bb-info);
   transform: translate(-50%, -50%);
 }
-.radar-gauge-na { color: #64748b; }
-
+.radar-gauge-na { color: var(--bb-text-muted); }
 
 /* === Mobile Compact Density Pass (<= 640px) === */
 @media (max-width: 640px) {
@@ -625,11 +620,11 @@
     position: sticky;
     left: 0;
     z-index: 2;
-    background: #0f172a;
+    background: var(--bb-bg-elevated);
     box-shadow: 2px 0 6px rgba(0, 0, 0, 0.35);
   }
   .radar-table thead th.col-ticker {
     z-index: 3;
-    background: #161b22;
+    background: var(--bb-bg-panel);
   }
 }

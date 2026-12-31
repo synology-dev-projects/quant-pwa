@@ -1,0 +1,102 @@
+/* ============================================================================
+   00-bloomberg-tokens.css — SINGLE SOURCE OF TRUTH (Bloomberg Terminal UI)
+   All Quant PWA views, modals, and charts MUST reference var(--bb-*) tokens.
+   Zero glassmorphism blur, zero GitHub Dark, zero cyberpunk neon hex codes.
+   ============================================================================ */
+
+:root {
+  color-scheme: dark;
+
+  /* Core Terminal Surfaces */
+  --bb-bg-void: #05080f;
+  --bb-bg-panel: #070b14;
+  --bb-bg-control: #0b1120;
+  --bb-bg-elevated: #0f172a;
+
+  /* Hairline Borders */
+  --bb-border: #1e293b;
+  --bb-border-subtle: #161f30;
+  --bb-border-strong: #334155;
+
+  /* Signature Bloomberg Amber & Semantic Signals */
+  --bb-amber: #f59e0b;
+  --bb-amber-bright: #fbbf24;
+  --bb-amber-dim: rgba(245, 158, 11, 0.14);
+  --bb-amber-border: rgba(245, 158, 11, 0.45);
+
+  --bb-bull: #10b981;
+  --bb-bull-bright: #34d399;
+  --bb-bull-dim: rgba(16, 185, 129, 0.12);
+  --bb-bull-border: rgba(16, 185, 129, 0.35);
+
+  --bb-bear: #ef4444;
+  --bb-bear-bright: #f87171;
+  --bb-bear-dim: rgba(239, 68, 68, 0.12);
+  --bb-bear-border: rgba(239, 68, 68, 0.35);
+
+  --bb-info: #38bdf8;
+  --bb-info-dim: rgba(56, 189, 248, 0.12);
+  --bb-info-border: rgba(56, 189, 248, 0.35);
+
+  --bb-purple: #a78bfa;
+
+  /* Typography Hierarchy */
+  --bb-text-primary: #f8fafc;
+  --bb-text-secondary: #cbd5e1;
+  --bb-text-body: #e2e8f0;
+  --bb-text-muted: #64748b;
+  --bb-text-dim: #94a3b8;
+
+  /* Fonts */
+  --bb-font-mono: 'JetBrains Mono', 'SF Mono', ui-monospace, Menlo, Monaco, Consolas, monospace;
+  --bb-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+
+  /* Sharp Terminal Geometry */
+  --bb-radius: 2px;
+  --bb-radius-sm: 2px;
+  --bb-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.72);
+
+  /* Backward-Compatible Token Aliases (Legacy Var Consumers) */
+  --bg-main: var(--bb-bg-void);
+  --bg-surface: var(--bb-bg-panel);
+  --bg-card: var(--bb-bg-panel);
+  --bg-input: var(--bb-bg-control);
+  --border-subtle: var(--bb-border);
+  --border-active: var(--bb-amber);
+
+  --text-primary: var(--bb-text-primary);
+  --text-secondary: var(--bb-text-dim);
+  --text-muted: var(--bb-text-muted);
+
+  --accent-primary: var(--bb-amber);
+  --accent-primary-hover: var(--bb-amber-bright);
+  --accent-green: var(--bb-bull);
+  --accent-red: var(--bb-bear);
+  --accent-purple: var(--bb-purple);
+  --accent-amber: var(--bb-amber);
+
+  --font-sans: var(--bb-font-sans);
+  --font-mono: var(--bb-font-mono);
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Uniform Terminal Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bb-bg-void);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--bb-border-strong);
+  border-radius: 1px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--bb-amber);
+}

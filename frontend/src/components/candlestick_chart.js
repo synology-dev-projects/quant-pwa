@@ -378,7 +378,7 @@ export class CandlestickChart {
     ctx.clearRect(0, 0, width, height);
 
     // Background fill
-    ctx.fillStyle = '#080d1a';
+    ctx.fillStyle = '#05080f';
     ctx.fillRect(0, 0, width, height);
 
     const isCompact = width <= 480;
@@ -452,7 +452,7 @@ export class CandlestickChart {
 
     // 2. Draw Horizontal Grid & Price Ticks
     const numGridLines = 6;
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 1;
     ctx.fillStyle = '#64748b';
     ctx.font = '10px "JetBrains Mono", monospace';
@@ -486,7 +486,7 @@ export class CandlestickChart {
         const bar = this.candles[i];
         const x = getX(i);
 
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+        ctx.strokeStyle = 'rgba(30, 41, 59, 0.65)';
         ctx.beginPath();
         ctx.moveTo(x, paddingTop);
         ctx.lineTo(x, height - paddingBottom);
@@ -585,7 +585,7 @@ export class CandlestickChart {
       if (this.spotPrice != null && this.spotPrice > 0) {
         const spotY = getY(this.spotPrice);
         ctx.save();
-        ctx.strokeStyle = '#eab308'; // Amber
+        ctx.strokeStyle = '#f59e0b'; // Bloomberg Amber
         ctx.lineWidth = 1.5;
         ctx.setLineDash([5, 3]);
         ctx.beginPath();
@@ -657,7 +657,7 @@ export class CandlestickChart {
         const hY = getY(hBar.close);
 
         ctx.save();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.4)';
+        ctx.strokeStyle = 'rgba(245, 158, 11, 0.6)';
         ctx.lineWidth = 1;
         ctx.setLineDash([3, 3]);
 
@@ -722,12 +722,12 @@ export class CandlestickChart {
     const badgeH = 16;
     const badgeY = y - badgeH / 2;
 
-    ctx.fillStyle = '#eab308';
+    ctx.fillStyle = '#f59e0b';
     ctx.beginPath();
-    ctx.roundRect(x, badgeY, badgeW, badgeH, 3);
+    ctx.roundRect(x, badgeY, badgeW, badgeH, 2);
     ctx.fill();
 
-    ctx.fillStyle = '#0f172a'; // dark text on bright yellow
+    ctx.fillStyle = '#05080f'; // dark text on amber
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(label, x + badgeW / 2, y + 0.5);

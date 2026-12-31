@@ -71,7 +71,7 @@ const srcRoot = path.resolve(__dirname, '../src');
 {
   const cockpitSrc = fs.readFileSync(path.join(srcRoot, 'tabs/cockpit_view.js'), 'utf8');
   assert.equal(cockpitSrc.includes('simulateSynthesisStream'), false, 'Fake synthesis fallback must be removed');
-  assert.ok(cockpitSrc.includes('renderSynthesisUnavailable'));
+  assert.equal(cockpitSrc.includes('cockpitPanelHero'), false, 'Cockpit AI summary panel must be removed');
   assert.ok(cockpitSrc.includes('cockpitProvenanceBadge'));
   assert.ok(cockpitSrc.includes('klNetGex'));
 

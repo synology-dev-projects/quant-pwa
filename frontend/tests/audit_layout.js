@@ -19,19 +19,26 @@ const __dirname = path.dirname(__filename);
 const stylesPath = path.resolve(__dirname, '../styles.css');
 const stylesCss = fs.readFileSync(stylesPath, 'utf8');
 
-const flowCssPath = path.resolve(__dirname, '../src/styles/flow.css');
-const flowCss = fs.existsSync(flowCssPath) ? fs.readFileSync(flowCssPath, 'utf8') : '';
+const stylesDir = path.resolve(__dirname, '../src/styles');
+const styleFiles = fs.existsSync(stylesDir)
+  ? fs.readdirSync(stylesDir).filter((f) => f.endsWith('.css')).sort()
+  : [];
+const styleMap = new Map();
+for (const file of styleFiles) {
+  styleMap.set(file, fs.readFileSync(path.join(stylesDir, file), 'utf8'));
+}
 
-const radarCssPath = path.resolve(__dirname, '../src/styles/radar.css');
-const radarCss = fs.existsSync(radarCssPath) ? fs.readFileSync(radarCssPath, 'utf8') : '';
+const orderedCssParts = [];
+if (styleMap.has('00-bloomberg-tokens.css')) orderedCssParts.push(styleMap.get('00-bloomberg-tokens.css'));
+if (styleMap.has('01-bloomberg-primitives.css')) orderedCssParts.push(styleMap.get('01-bloomberg-primitives.css'));
+orderedCssParts.push(stylesCss);
+for (const [file, content] of styleMap.entries()) {
+  if (file !== '00-bloomberg-tokens.css' && file !== '01-bloomberg-primitives.css') {
+    orderedCssParts.push(content);
+  }
+}
 
-const watchlistCssPath = path.resolve(__dirname, '../src/styles/watchlist.css');
-const watchlistCss = fs.existsSync(watchlistCssPath) ? fs.readFileSync(watchlistCssPath, 'utf8') : '';
-
-const levelsCssPath = path.resolve(__dirname, '../src/styles/levels.css');
-const levelsCss = fs.existsSync(levelsCssPath) ? fs.readFileSync(levelsCssPath, 'utf8') : '';
-
-const allCss = `${stylesCss}\n${flowCss}\n${radarCss}\n${watchlistCss}\n${levelsCss}`;
+const allCss = orderedCssParts.join('\n');
 
 // ============================================================================
 // 1. Lightweight CSS Parser & Cascade Computation Engine
@@ -183,6 +190,7 @@ class MockClassList {
 
 function matchesSelectorPart(el, part) {
   if (!el || !part) return false;
+  if (part.includes('::')) return false;
   // Clean pseudo-classes for layout geometry matching (:focus, :hover, :active, :not(...))
   let cleanPart = part.replace(/:hover|:active|:focus|:focus-visible|:focus-within|:disabled|:not\([^)]*\)/g, '');
   if (!cleanPart) return true;
@@ -625,16 +633,7 @@ function buildAuditDomTree() {
   dashboard.className = 'cockpit-dashboard';
   cockpitContainer.appendChild(dashboard);
 
-  // Panel 1: Synergized Synthesis (Hero Card)
-  const panelHero = new MockElement('div', 'cockpitPanelHero');
-  panelHero.className = 'cockpit-panel cockpit-panel-hero';
-  dashboard.appendChild(panelHero);
-
-  const synthBox = new MockElement('div');
-  synthBox.className = 'synthesis-content-box';
-  panelHero.appendChild(synthBox);
-
-  // Panel 2: Interactive Exposure Chart
+  // Interactive Exposure Chart
   const panelChart = new MockElement('div', 'cockpitPanelChart');
   panelChart.className = 'cockpit-panel cockpit-panel-chart';
   dashboard.appendChild(panelChart);
@@ -1198,16 +1197,8 @@ for (const vp of viewports) {
   const searchStickyStyle = cockpitTab.querySelector('.cockpit-search-sticky').computeStyle(vp.width);
   assertTest(searchStickyStyle.boxSizing === 'border-box', `[${vp.width}px] .cockpit-search-sticky has box-sizing: border-box`);
 
-  // 3. Panel 1: Synergized Synthesis
-  const p1El = cockpitTab.querySelector('#cockpitPanelHero');
-  const p1Style = p1El.computeStyle(vp.width);
-  assertTest(p1Style.boxSizing === 'border-box', `[${vp.width}px] Cockpit Panel 1 has box-sizing: border-box`);
-
-  const synthBoxStyle = p1El.querySelector('.synthesis-content-box').computeStyle(vp.width);
-  assertTest(synthBoxStyle.boxSizing === 'border-box' && synthBoxStyle.paddingTop === '12px', `[${vp.width}px] Panel 1 synthesis box rendered with clean flush structure`);
-  assertTest(p1El.querySelector('.cockpit-metric-pills') === null, `[${vp.width}px] Panel 1 metric pills completely removed`);
-
-  // 4. Panel 2: Interactive Exposure Chart
+  // 3. Interactive Exposure Chart (AI synthesis panel removed)
+  assertTest(cockpitTab.querySelector('#cockpitPanelHero') === null, `[${vp.width}px] Cockpit AI synthesis panel removed`);
   const p2El = cockpitTab.querySelector('#cockpitPanelChart');
   const p2Style = p2El.computeStyle(vp.width);
   assertTest(p2Style.boxSizing === 'border-box', `[${vp.width}px] Cockpit Panel 2 has box-sizing: border-box`);
@@ -1251,6 +1242,33 @@ for (const vp of viewports) {
   const levelsContStyle = levelsContEl.computeStyle(vp.width);
   assertTest(levelsContStyle.overflowX === 'hidden', `[${vp.width}px] .levels-container enforces overflow-x: hidden`);
   assertTest(levelsContStyle.boxSizing === 'border-box', `[${vp.width}px] .levels-container has box-sizing: border-box`);
+}
+
+// ----------------------------------------------------------------------------
+// AUDIT 5: Bloomberg Terminal Design System Drift Guard (ENH-012)
+// ----------------------------------------------------------------------------
+console.log('\n--- AUDIT 5: Bloomberg Terminal Design System Drift Guard ---');
+
+const tokensCss = styleMap.get('00-bloomberg-tokens.css') || '';
+const primitivesCss = styleMap.get('01-bloomberg-primitives.css') || '';
+assertTest(tokensCss.length > 0, '00-bloomberg-tokens.css exists as design token SSOT');
+assertTest(primitivesCss.length > 0, '01-bloomberg-primitives.css exists with reusable .bb-* primitives');
+
+for (const token of ['--bb-bg-void', '--bb-bg-panel', '--bb-bg-control', '--bb-border', '--bb-amber', '--bb-amber-bright', '--bb-radius', 'color-scheme: dark']) {
+  assertTest(tokensCss.includes(token), `00-bloomberg-tokens.css defines ${token}`);
+}
+
+const allCheckedSheets = [['styles.css', stylesCss], ...styleMap.entries()];
+const forbiddenHexRegex = /#(161b22|30363d|00e699|00e676)\b/i;
+const forbiddenBlurRegex = /backdrop-filter\s*:/i;
+
+for (const [name, content] of allCheckedSheets) {
+  const uncommented = content.replace(/\/\*[\s\S]*?\*\//g, '');
+  assertTest(!forbiddenBlurRegex.test(uncommented), `${name} contains zero backdrop-filter glassmorphism blur`);
+  assertTest(!forbiddenHexRegex.test(uncommented), `${name} contains zero legacy GitHub Dark or Cyberpunk neon hex codes`);
+  if (name !== '00-bloomberg-tokens.css' && name !== '01-bloomberg-primitives.css') {
+    assertTest(content.includes('00-bloomberg-tokens.css'), `${name} references 00-bloomberg-tokens.css in header`);
+  }
 }
 
 // ============================================================================

@@ -45,8 +45,8 @@ assert(content.includes("JPY: '🇯🇵'"), 'JPY flag emoji mapped');
 assert(content.includes("card.classList.toggle('expanded')"), 'Accordion toggle class implemented');
 
 // 5. CSS styles verification
-const stylesPath = path.join(__dirname, '../styles.css');
-const styles = fs.readFileSync(stylesPath, 'utf8');
+const macroCssPath = path.join(__dirname, '../src/styles/macro.css');
+const styles = fs.readFileSync(macroCssPath, 'utf8');
 
 assert(styles.includes('.macro-view-container'), '.macro-view-container CSS defined');
 assert(styles.includes('.macro-event-card'), '.macro-event-card CSS defined');

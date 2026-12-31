@@ -746,14 +746,14 @@ assert(suggestionButtons.length === 6, `6 quick suggestion chips mounted (got ${
 const chipSymbols = suggestionButtons.map(b => b.dataset.ticker);
 assert(chipSymbols.includes('NVDA') && chipSymbols.includes('SPY') && chipSymbols.includes('TSLA'), 'Suggestions include NVDA, SPY, TSLA');
 
-// Check 3 Panels
+// Check 2 Panels (AI synthesis hero card removed)
 const panelHero = rootContainer.querySelector('#cockpitPanelHero');
 const panelChart = rootContainer.querySelector('#cockpitPanelChart');
 const panelFlow = rootContainer.querySelector('#cockpitPanelFlow');
 
-assert(panelHero !== null, 'Panel 1: Synergized Synthesis (Hero Card) is mounted');
-assert(panelChart !== null, 'Panel 2: Interactive Exposure Chart is mounted');
-assert(panelFlow !== null, 'Panel 3: 30-Day Options Flow Table is mounted');
+assert(panelHero === null, 'Panel 1: Synergized Synthesis (Hero Card) is removed');
+assert(panelChart !== null, 'Interactive Exposure Chart is mounted');
+assert(panelFlow !== null, '30-Day Options Flow Table is mounted');
 
 // ----------------------------------------------------------------------------
 // TEST 2: Ticker Search Execution (NVDA) & Real Strikes Structure
@@ -762,23 +762,13 @@ console.log('\n--- TEST 2: Search Execution & Real Strike Structures (NVDA) ---'
 searchInput.value = 'NVDA';
 await cockpitView.searchTicker('NVDA');
 
-// Verify Panel 1 Hero Updates
-const heroBadge = rootContainer.querySelector('#heroTickerBadge');
-assert(heroBadge.textContent === 'NVDA', `Hero badge displays searched ticker NVDA (got ${heroBadge.textContent})`);
-
-// Verify metric pills are completely removed (clean flush layout)
+// Verify metric pills and AI synthesis markdown are completely removed
 assert(rootContainer.querySelector('#pillConfluence') === null, 'Pill #pillConfluence is not present in DOM');
 assert(rootContainer.querySelector('#pillRegime') === null, 'Pill #pillRegime is not present in DOM');
 assert(rootContainer.querySelector('#pillFlowRatio') === null, 'Pill #pillFlowRatio is not present in DOM');
 assert(rootContainer.querySelector('#pillWallRange') === null, 'Pill #pillWallRange is not present in DOM');
 assert(rootContainer.querySelector('#cockpitMetricPills') === null, 'Container #cockpitMetricPills is not present in DOM');
-
-const synthMarkdown = rootContainer.querySelector('#synthesisMarkdown');
-assert(synthMarkdown !== null && synthMarkdown.innerHTML.includes('Microstructure Snapshot'), 'Synergized synthesis snapshot markdown is rendered');
-assert(synthMarkdown.innerHTML.includes('Regime &amp; Volatility') || synthMarkdown.innerHTML.includes('Regime & Volatility'), 'Synthesis includes Regime & Volatility point');
-assert(synthMarkdown.innerHTML.includes('Key Structural Walls'), 'Synthesis includes Key Structural Walls point');
-assert(synthMarkdown.innerHTML.includes('Institutional Flow'), 'Synthesis includes Institutional Flow point');
-assert(!synthMarkdown.innerHTML.includes('Tactical Playbook'), 'Zero trade advice enforced in synthesis output');
+assert(rootContainer.querySelector('#synthesisMarkdown') === null, 'AI summary #synthesisMarkdown is not present in DOM');
 
 // Verify NVDA Key Levels & Canvas
 const klSpot = rootContainer.querySelector('#klSpot');
@@ -802,7 +792,7 @@ assert(cockpitView.quantChartInstance.data.strikes[0].strike === 200, 'NVDA base
 console.log('\n--- TEST 3: Distinct Real Strike Structures (SPY vs NVDA) ---');
 await cockpitView.searchTicker('SPY');
 
-assert(heroBadge.textContent === 'SPY', `Hero badge updated to SPY (got ${heroBadge.textContent})`);
+assert(cockpitView.currentTicker === 'SPY', `Current ticker updated to SPY (got ${cockpitView.currentTicker})`);
 assert(klSpot.textContent === '$769.25', `SPY Spot price ($769.25) distinct from NVDA ($217.50)`);
 assert(klCall.textContent === '$785.00', `SPY Call Wall ($785.00) distinct from NVDA ($230.00)`);
 assert(klPut.textContent === '$750.00', `SPY Put Wall ($750.00) distinct from NVDA ($200.00)`);
@@ -939,7 +929,7 @@ tslaChip.click();
 // Give promise time to settle
 await new Promise(r => setImmediate(r));
 
-assert(heroBadge.textContent === 'TSLA', `Clicking TSLA suggestion chip loaded TSLA (got ${heroBadge.textContent})`);
+assert(cockpitView.currentTicker === 'TSLA', `Clicking TSLA suggestion chip loaded TSLA (got ${cockpitView.currentTicker})`);
 const updatedRecents = cockpitView.getRecentSearches();
 assert(updatedRecents[0] === 'TSLA' && updatedRecents.includes('NVDA'), `Recents updated with TSLA as most recent: ${JSON.stringify(updatedRecents)}`);
 
@@ -949,7 +939,7 @@ assert(updatedRecents[0] === 'TSLA' && updatedRecents.includes('NVDA'), `Recents
 console.log('\n--- TEST 9: POWL Loading & Force Refresh Retry ---');
 await cockpitView.searchTicker('POWL', true);
 
-assert(heroBadge.textContent === 'POWL', `Hero badge displays searched ticker POWL (got ${heroBadge.textContent})`);
+assert(cockpitView.currentTicker === 'POWL', `Current ticker displays searched ticker POWL (got ${cockpitView.currentTicker})`);
 assert(klSpot.textContent === '$179.73', `POWL Spot price correctly rendered: ${klSpot.textContent}`);
 assert(klCall.textContent === '$190.00', `POWL Call wall correctly rendered: ${klCall.textContent}`);
 assert(klPut.textContent === '$180.00', `POWL Put wall correctly rendered: ${klPut.textContent}`);
